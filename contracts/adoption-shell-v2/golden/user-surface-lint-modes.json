@@ -1,0 +1,17 @@
+{
+  "bundle": {
+    "id": "repo-template/user-surface-lint",
+    "version": "3.0.0",
+    "digest": "0425366d14b8967ba0fb8f48043c17e81e26fa0d350373a1941527782514b513"
+  },
+  "modes": [
+    {
+      "id": "config",
+      "invocation": "node ./node_modules/@spencer-shadley/repo-quality/lint-user-surface-leaks.mjs --config .user-surface-lint.json"
+    },
+    {
+      "id": "self-test",
+      "invocation": "node ./node_modules/@spencer-shadley/repo-quality/lint-user-surface-leaks.mjs --self-test"
+    }
+  ]
+}
