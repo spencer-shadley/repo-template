@@ -1,6 +1,0 @@
-{
-  "extends": "./tsconfig.build.json",
-  "compilerOptions": {
-    "outDir": "/agents-temp/tmp/repo-template-adoption-shell-v2-sMvC5v/emitted"
-  }
-}
