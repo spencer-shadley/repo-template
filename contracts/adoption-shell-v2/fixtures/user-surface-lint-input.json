@@ -1,0 +1,295 @@
+{
+  "schemaId": "https://schemas.repo-template.dev/adoption-shell-v2/materializer-input.schema.json",
+  "schemaVersion": "2.0.0",
+  "schemaDigest": "fe5527be73d4e652c14c423f428c66bf5c56aa1f206be159e2f566f2a9ba8c97",
+  "contractId": "repo-template/adoption-shell-v2",
+  "release": {
+    "schemaId": "https://schemas.repo-template.dev/adoption-shell-v2/release-payload-set.schema.json",
+    "schemaVersion": "2.0.0",
+    "schemaDigest": "2e45fc30726def40628985347b729586ab8944c2387c1325cd2264740280733f",
+    "contractId": "repo-template/adoption-shell-v2",
+    "digestAlgorithm": "sha256-rfc8785-v1",
+    "payloadDigestAlgorithm": "sha256-framed-path-kind-mode-content-v1",
+    "payloadDigest": "85dc253d8d3b00091da981828dc557795708eef5a981634b3858e388d3d7d1ad",
+    "entryCount": 19,
+    "migrationRefs": [],
+    "entries": [
+      {
+        "path": ".user-surface-lint.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "1428eb5134050886a5d307cbf49cac67fe0e4ec7760b7183ac4f0a26b0d36343",
+        "role": "capability-config",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICIkc2NoZW1hIjogIi4vLnVzZXItc3VyZmFjZS1saW50LnNjaGVtYS5qc29uIiwKICAidXNlclN1cmZhY2UiOiAibm9uZSIsCiAgImluY2x1ZGUiOiBbXSwKICAiYWxsb3dsaXN0IjogW10KfQo="
+      },
+      {
+        "path": ".user-surface-lint.schema.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "aed413cc52f12b1c59dde372af328d4d2eb3c3380bb41c6b00bb99656ae2f0ab",
+        "role": "capability-config",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICIkc2NoZW1hIjogImh0dHBzOi8vanNvbi1zY2hlbWEub3JnL2RyYWZ0LzIwMjAtMTIvc2NoZW1hIiwKICAidGl0bGUiOiAiVXNlciBzdXJmYWNlIGxlYWsgbGludCBjb25maWciLAogICJ0eXBlIjogIm9iamVjdCIsCiAgImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjogZmFsc2UsCiAgInJlcXVpcmVkIjogWwogICAgImluY2x1ZGUiCiAgXSwKICAicHJvcGVydGllcyI6IHsKICAgICIkc2NoZW1hIjogewogICAgICAidHlwZSI6ICJzdHJpbmciCiAgICB9LAogICAgInVzZXJTdXJmYWNlIjogewogICAgICAiZW51bSI6IFsibm9uZSJdLAogICAgICAiZGVzY3JpcHRpb24iOiAiRXhwbGljaXQgb3B0LW91dCBmb3IgcmVwb3NpdG9yaWVzIHdpdGggbm8gdXNlci1mYWNpbmcgc3VyZmFjZS4gU2V0IHRvIFwibm9uZVwiIG9ubHkgd2hlbiBcImluY2x1ZGVcIiBpcyBpbnRlbnRpb25hbGx5IGVtcHR5OyB0aGUgZ3VhcmQgcmVqZWN0cyBhbiBlbXB0eSBcImluY2x1ZGVcIiB3aXRob3V0IHRoaXMgZGVjbGFyYXRpb24uIgogICAgfSwKICAgICJpbmNsdWRlIjogewogICAgICAidHlwZSI6ICJhcnJheSIsCiAgICAgICJpdGVtcyI6IHsKICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICJtaW5MZW5ndGgiOiAxCiAgICAgIH0sCiAgICAgICJkZXNjcmlwdGlvbiI6ICJHbG9icyBmb3IgZmlsZXMgY29udGFpbmluZyB1c2VyLXZpc2libGUgc3RyaW5ncyBvciByZXNwb25zZSBtZXNzYWdlcy4gTXVzdCBiZSBub24tZW1wdHkgdW5sZXNzIHVzZXJTdXJmYWNlIGlzIGV4cGxpY2l0bHkgXCJub25lXCIuIgogICAgfSwKICAgICJhbGxvd2xpc3QiOiB7CiAgICAgICJ0eXBlIjogImFycmF5IiwKICAgICAgIml0ZW1zIjogewogICAgICAgICJ0eXBlIjogIm9iamVjdCIsCiAgICAgICAgImFkZGl0aW9uYWxQcm9wZXJ0aWVzIjogZmFsc2UsCiAgICAgICAgInJlcXVpcmVkIjogWwogICAgICAgICAgInBhdGgiLAogICAgICAgICAgImp1c3RpZmljYXRpb24iCiAgICAgICAgXSwKICAgICAgICAicHJvcGVydGllcyI6IHsKICAgICAgICAgICJwYXRoIjogewogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibWluTGVuZ3RoIjogMSwKICAgICAgICAgICAgImRlc2NyaXB0aW9uIjogIkZpbGUgcGF0aCBvciBnbG9iIHJlbGF0aXZlIHRvIHRoZSByZXBvc2l0b3J5IHJvb3QuIgogICAgICAgICAgfSwKICAgICAgICAgICJsaW5lIjogewogICAgICAgICAgICAidHlwZSI6ICJpbnRlZ2VyIiwKICAgICAgICAgICAgIm1pbmltdW0iOiAxCiAgICAgICAgICB9LAogICAgICAgICAgInJ1bGUiOiB7CiAgICAgICAgICAgICJlbnVtIjogWwogICAgICAgICAgICAgICJlbnYtdmFyIiwKICAgICAgICAgICAgICAiaW5mcmEtbm91biIsCiAgICAgICAgICAgICAgImFic29sdXRlLXBhdGgiLAogICAgICAgICAgICAgICJpbnRlcm5hbC1lcnJvciIKICAgICAgICAgICAgXQogICAgICAgICAgfSwKICAgICAgICAgICJtYXRjaCI6IHsKICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgIm1pbkxlbmd0aCI6IDEKICAgICAgICAgIH0sCiAgICAgICAgICAianVzdGlmaWNhdGlvbiI6IHsKICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgIm1pbkxlbmd0aCI6IDEKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIH0sCiAgICAgICJkZWZhdWx0IjogW10KICAgIH0KICB9Cn0K"
+      },
+      {
+        "path": "README.md",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "66bb74a2f6bed9c3d7dc238828f51ddd03021bf8d4d92b74b8091e7d582c1b09",
+        "role": "generic-base-text",
+        "encoding": "utf-8",
+        "bundleId": null,
+        "contentBase64": "IyBHZW5lcmljIHNoZWxsCgpUYXJnZXQtc3BlY2lmaWMgc2V0dXAgaGFwcGVucyBhZnRlciBtYXRlcmlhbGl6YXRpb24uCg=="
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/allowlisted/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "32427eb383d4ebd1c1848ef59026ac5457986eb546fede234823f735d69dca4b",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFsKICAgIHsKICAgICAgInBhdGgiOiAic3JjL21lc3NhZ2VzLmpzIiwKICAgICAgImxpbmUiOiAyLAogICAgICAicnVsZSI6ICJlbnYtdmFyIiwKICAgICAgIm1hdGNoIjogIlNTT19JRCIsCiAgICAgICJqdXN0aWZpY2F0aW9uIjogIlNTTyBJRCBpcyBhIHVzZXItZmFjaW5nIGludGVncmF0aW9uIGZpZWxkIGxhYmVsIGluIHRoaXMgcHJvZHVjdC4iCiAgICB9LAogICAgewogICAgICAicGF0aCI6ICJzcmMvbWVzc2FnZXMuanMiLAogICAgICAibGluZSI6IDMsCiAgICAgICJydWxlIjogImluZnJhLW5vdW4iLAogICAgICAibWF0Y2giOiAiRG9ja2VyIiwKICAgICAgImp1c3RpZmljYXRpb24iOiAiVGhpcyBkb2N1bWVudGF0aW9uIHByb2R1Y3QgaW50ZW50aW9uYWxseSBuYW1lcyBEb2NrZXIgYXMgdGhlIGFydGljbGUgc3ViamVjdC4iCiAgICB9CiAgXQp9Cg=="
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/allowlisted/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "d0cb6d033f643c740f442761b2bef24b6b6362f642b3de6ca36c0d0a26f9a3a2",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGNvbnN0IG1lc3NhZ2VzID0gewogIHNzbzogJ0VudGVyIHlvdXIgU1NPX0lEIGZyb20geW91ciBpZGVudGl0eSBwcm92aWRlci4nLAogIGFydGljbGU6ICdEb2NrZXIgaXMgbGlzdGVkIGhlcmUgYXMgYSBkb2N1bWVudGF0aW9uIHRvcGljLicsCn07Cg=="
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/bad/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "db4bfe1ab6ed4cd050b7356de93857ae51757eb62ff3215af48df1e48773b66a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/bad/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "33260da2ae7e27562929d524c402836f7e6e616fb9135bbdfe328bb1d4c1ba4c",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGNvbnN0IG1lc3NhZ2VzID0gewogIHNldHVwOiAnU2V0IFRPRE9JU1RfQ0xJRU5UX0lELCB0aGVuIHJlc3RhcnQgdGhlIERvY2tlciBzdGFjay4nLAogIHN1cHBvcnQ6ICdEZWJ1ZyBidW5kbGUgd2FzIHdyaXR0ZW4gdG8gQzpcXHNlcnZpY2VzXFxhcHBcXGRlYnVnLmxvZy4nLAp9Owo="
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/declared-none/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "2cd72caf609f174a0944256e5954be3703063c58cddd75e6b8956f00cb8e01c3",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJ1c2VyU3VyZmFjZSI6ICJub25lIiwKICAiaW5jbHVkZSI6IFtdLAogICJhbGxvd2xpc3QiOiBbXQp9Cg=="
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/empty/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "4fdb8ebe6d036db4c31cda25967cb9333aabe9b7007e2452ada45d406197cb61",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogW10sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/error-codes/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "db4bfe1ab6ed4cd050b7356de93857ae51757eb62ff3215af48df1e48773b66a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/error-codes/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "30a17c14d32e7c160bc64d617c2dfe76b07e400f38e50208f23629b867eece62",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGNvbnN0IGFwaUVycm9ycyA9IHsKICBub3RGb3VuZDogJ1VTRVJfTk9UX0ZPVU5EJywKICBpbnZhbGlkOiAnSU5WQUxJRF9SRVFVRVNUJywKICByYXRlTGltaXQ6ICdSQVRFX0xJTUlUX0VYQ0VFREVEJywKfTsK"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/good/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "db4bfe1ab6ed4cd050b7356de93857ae51757eb62ff3215af48df1e48773b66a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/good/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "e2736ce772da5d778ffde14b0185d25e88ed985a9cab0f474428abda41b1117a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGNvbnN0IG1lc3NhZ2VzID0gewogIGNvbm5lY3Q6ICdDb25uZWN0IHlvdXIgYWNjb3VudCB0byBjb250aW51ZS4nLAogIHJldHJ5OiAnV2UgY291bGQgbm90IHJlYWNoIHRoZSBzZXJ2aWNlLiBUcnkgYWdhaW4gaW4gYSBtaW51dGUuJywKfTsK"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/regex-leak/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "db4bfe1ab6ed4cd050b7356de93857ae51757eb62ff3215af48df1e48773b66a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/regex-leak/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "9f275864aad59139a871024e4ca25c8e637d33a4693f62a6bc762998bcdaf745",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGNvbnN0IHByaW9yID0gL3NhZmUvOwpjb25zdCBmZWF0dXJlID0gcHJvY2Vzcy5lbnYuRkVBVFVSRV9HQVRFOwpleHBvcnQgY29uc3QgbWVzc2FnZXMgPSB7CiAgc2V0dXA6ICdFbmFibGUgRkVBVFVSRV9HQVRFIHRvIHVubG9jayB0aGUgYmV0YSBzdXJmYWNlLicsCn07Cg=="
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/regex-safe/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "db4bfe1ab6ed4cd050b7356de93857ae51757eb62ff3215af48df1e48773b66a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/regex-safe/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "5cbab68b7b63f4533ede62918c7aa5a2987a81e992466f41b761253510c6ab7c",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGNvbnN0IGFwb3N0cm9waGVSZWdleCA9IC9kb24ndC87CmV4cG9ydCBjb25zdCBtZXNzYWdlcyA9IHsKICBvazogJ0V2ZXJ5dGhpbmcgbG9va3MgZmluZSBmcm9tIHRoZSB1c2VyIHN1cmZhY2UuJywKfTsK"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/source-leak/config.json",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "db4bfe1ab6ed4cd050b7356de93857ae51757eb62ff3215af48df1e48773b66a",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ewogICJpbmNsdWRlIjogWwogICAgInNyYy8qKi8qLmpzIgogIF0sCiAgImFsbG93bGlzdCI6IFtdCn0K"
+      },
+      {
+        "path": "tests/fixtures/user-surface-lint/source-leak/src/messages.js",
+        "kind": "file",
+        "mode": "100644",
+        "contentSha256": "0581ed5bda4d6709142b209b81fe28525391af83d5b30b71a440f1cf959cfe1d",
+        "role": "capability-fixture",
+        "encoding": "utf-8",
+        "bundleId": "repo-template/user-surface-lint",
+        "contentBase64": "ZXhwb3J0IGZ1bmN0aW9uIGhhbmRsZVdpdGhFcnIocmVzKSB7CiAgdHJ5IHsKICAgIHRocm93IG5ldyBFcnJvcignYm9vbScpOwogIH0gY2F0Y2ggKGVycikgewogICAgcmVzLnNlbmQoZXJyLnN0YWNrKTsKICB9Cn0KCmV4cG9ydCBmdW5jdGlvbiBoYW5kbGVXaXRoRShyZXMpIHsKICB0cnkgewogICAgdGhyb3cgbmV3IEVycm9yKCdib29tJyk7CiAgfSBjYXRjaCAoZSkgewogICAgcmVzLmpzb24oZS5zdGFjayk7CiAgfQp9Cg=="
+      }
+    ],
+    "releaseDigest": "3fd9d951a8a74e5fb864cbf2cd37740f9368724fbe6dbc6079a137294e18f12d"
+  },
+  "capabilities": {
+    "schemaId": "https://schemas.repo-template.dev/adoption-shell-v2/capability-bundle.schema.json",
+    "schemaVersion": "2.0.0",
+    "schemaDigest": "956cbe96172c5067e2e67327e63c0ea88542983991c595ad489e5413c6a42dd0",
+    "contractId": "repo-template/adoption-shell-v2",
+    "digestAlgorithm": "sha256-rfc8785-v1",
+    "bundles": [
+      {
+        "id": "repo-template/user-surface-lint",
+        "version": "3.0.0",
+        "dependencies": [],
+        "artifacts": [
+          ".user-surface-lint.json",
+          ".user-surface-lint.schema.json"
+        ],
+        "fixtures": [
+          "tests/fixtures/user-surface-lint/allowlisted/config.json",
+          "tests/fixtures/user-surface-lint/allowlisted/src/messages.js",
+          "tests/fixtures/user-surface-lint/bad/config.json",
+          "tests/fixtures/user-surface-lint/bad/src/messages.js",
+          "tests/fixtures/user-surface-lint/declared-none/config.json",
+          "tests/fixtures/user-surface-lint/empty/config.json",
+          "tests/fixtures/user-surface-lint/error-codes/config.json",
+          "tests/fixtures/user-surface-lint/error-codes/src/messages.js",
+          "tests/fixtures/user-surface-lint/good/config.json",
+          "tests/fixtures/user-surface-lint/good/src/messages.js",
+          "tests/fixtures/user-surface-lint/regex-leak/config.json",
+          "tests/fixtures/user-surface-lint/regex-leak/src/messages.js",
+          "tests/fixtures/user-surface-lint/regex-safe/config.json",
+          "tests/fixtures/user-surface-lint/regex-safe/src/messages.js",
+          "tests/fixtures/user-surface-lint/source-leak/config.json",
+          "tests/fixtures/user-surface-lint/source-leak/src/messages.js"
+        ],
+        "goldens": [],
+        "modes": [
+          {
+            "id": "config",
+            "entrypoint": ".user-surface-lint.json",
+            "requiredPaths": [
+              ".user-surface-lint.json",
+              ".user-surface-lint.schema.json"
+            ]
+          },
+          {
+            "id": "self-test",
+            "entrypoint": ".user-surface-lint.json",
+            "requiredPaths": [
+              ".user-surface-lint.json",
+              ".user-surface-lint.schema.json",
+              "tests/fixtures/user-surface-lint/allowlisted/config.json",
+              "tests/fixtures/user-surface-lint/allowlisted/src/messages.js",
+              "tests/fixtures/user-surface-lint/bad/config.json",
+              "tests/fixtures/user-surface-lint/bad/src/messages.js",
+              "tests/fixtures/user-surface-lint/declared-none/config.json",
+              "tests/fixtures/user-surface-lint/empty/config.json",
+              "tests/fixtures/user-surface-lint/error-codes/config.json",
+              "tests/fixtures/user-surface-lint/error-codes/src/messages.js",
+              "tests/fixtures/user-surface-lint/good/config.json",
+              "tests/fixtures/user-surface-lint/good/src/messages.js",
+              "tests/fixtures/user-surface-lint/regex-leak/config.json",
+              "tests/fixtures/user-surface-lint/regex-leak/src/messages.js",
+              "tests/fixtures/user-surface-lint/regex-safe/config.json",
+              "tests/fixtures/user-surface-lint/regex-safe/src/messages.js",
+              "tests/fixtures/user-surface-lint/source-leak/config.json",
+              "tests/fixtures/user-surface-lint/source-leak/src/messages.js"
+            ]
+          }
+        ],
+        "digestAlgorithm": "sha256-rfc8785-v1",
+        "digest": "0425366d14b8967ba0fb8f48043c17e81e26fa0d350373a1941527782514b513"
+      }
+    ],
+    "registryDigest": "21abc6fb3b606374b88d797cb71748322a2689bc8b0c373092bffaac2e092428"
+  },
+  "requestedBundles": [
+    {
+      "id": "repo-template/user-surface-lint",
+      "version": "3.0.0",
+      "digest": "0425366d14b8967ba0fb8f48043c17e81e26fa0d350373a1941527782514b513"
+    }
+  ],
+  "conformance": {
+    "noLocalIssueTemplateOverride": true,
+    "noPreCustodyWorkflows": true
+  }
+}
