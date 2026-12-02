@@ -12,6 +12,9 @@
       "default": "./artifacts/adoption-shell-v2/*.js"
     }
   },
+  "devEngines": {
+    "packageManager": { "name": "pnpm", "onFail": "error" }
+  },
   "engines": {
     "node": ">=24.16.0",
     "pnpm": ">=11.17.0"

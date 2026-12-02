@@ -578,13 +578,19 @@ function verifyPackage(): void {
     typescript: "7.0.2",
   };
   const engines = packageJson["engines"];
+  const devEngines = packageJson["devEngines"];
+  const packageManager = isRecord(devEngines) ? devEngines["packageManager"] : undefined;
   if (
     packageJson["private"] !== true ||
     packageJson["type"] !== "module" ||
-    packageJson["packageManager"] !== "pnpm@11.17.0" ||
+    packageJson["packageManager"] !== undefined ||
+    !isRecord(packageManager) ||
+    packageManager["name"] !== "pnpm" ||
+    packageManager["onFail"] !== "error" ||
+    packageManager["version"] !== undefined ||
     !isRecord(engines) ||
     engines["node"] !== ">=24.16.0" ||
-    engines["pnpm"] !== "11.17.0" ||
+    engines["pnpm"] !== ">=11.17.0" ||
     packageJson["dependencies"] !== undefined ||
     JSON.stringify(packageJson["devDependencies"]) !== JSON.stringify(expectedDev)
   ) {
