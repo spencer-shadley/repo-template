@@ -561,39 +561,50 @@ function verifyJsonClosure(manifest: ArtifactManifest): void {
   );
 }
 
+const EXPECTED_DEV_DEPENDENCIES = {
+  "@spencer-shadley/repo-quality": "file:packages/repo-quality",
+  "@types/node": "24.13.3",
+  "@types/semver": "7.8.0",
+  ajv: "8.17.1",
+  "ajv-formats": "3.0.1",
+  eslint: "10.8.1",
+  jiti: "2.7.0",
+  semver: "7.8.5",
+  typescript: "7.0.2",
+};
+
+function declaresEnrolledPackageManager(packageJson: Record<string, unknown>): boolean {
+  const devEngines = packageJson["devEngines"];
+  const packageManager = isRecord(devEngines) ? devEngines["packageManager"] : undefined;
+  return (
+    packageJson["packageManager"] === undefined &&
+    isRecord(packageManager) &&
+    packageManager["name"] === "pnpm" &&
+    packageManager["onFail"] === "error" &&
+    packageManager["version"] === undefined
+  );
+}
+
+function hasExactToolchainBoundary(packageJson: Record<string, unknown>): boolean {
+  const engines = packageJson["engines"];
+  return (
+    packageJson["private"] === true &&
+    packageJson["type"] === "module" &&
+    declaresEnrolledPackageManager(packageJson) &&
+    isRecord(engines) &&
+    engines["node"] === ">=24.16.0" &&
+    engines["pnpm"] === ">=11.17.0" &&
+    packageJson["dependencies"] === undefined &&
+    JSON.stringify(packageJson["devDependencies"]) === JSON.stringify(EXPECTED_DEV_DEPENDENCIES)
+  );
+}
+
 function verifyPackage(): void {
   const packageJson: unknown = JSON.parse(
     fs.readFileSync(path.join(root, "package.json"), "utf8"),
   );
   if (!isRecord(packageJson)) throw new Error("package.json must be an object");
-  const expectedDev = {
-    "@spencer-shadley/repo-quality": "file:packages/repo-quality",
-    "@types/node": "24.13.3",
-    "@types/semver": "7.8.0",
-    ajv: "8.17.1",
-    "ajv-formats": "3.0.1",
-    eslint: "10.8.1",
-    jiti: "2.7.0",
-    semver: "7.8.5",
-    typescript: "7.0.2",
-  };
-  const engines = packageJson["engines"];
-  const devEngines = packageJson["devEngines"];
-  const packageManager = isRecord(devEngines) ? devEngines["packageManager"] : undefined;
-  if (
-    packageJson["private"] !== true ||
-    packageJson["type"] !== "module" ||
-    packageJson["packageManager"] !== undefined ||
-    !isRecord(packageManager) ||
-    packageManager["name"] !== "pnpm" ||
-    packageManager["onFail"] !== "error" ||
-    packageManager["version"] !== undefined ||
-    !isRecord(engines) ||
-    engines["node"] !== ">=24.16.0" ||
-    engines["pnpm"] !== ">=11.17.0" ||
-    packageJson["dependencies"] !== undefined ||
-    JSON.stringify(packageJson["devDependencies"]) !== JSON.stringify(expectedDev)
-  ) {
+  if (!hasExactToolchainBoundary(packageJson)) {
     throw new Error("package boundary does not match the exact v2 toolchain");
   }
   const npmrc = fs.readFileSync(path.join(root, ".npmrc"), "utf8");

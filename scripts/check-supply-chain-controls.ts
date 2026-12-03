@@ -61,8 +61,8 @@ function selectedManager(): string {
 }
 
 function usesEnrolledSelection(pkg: Record<string, unknown>, declaredEngines: Record<string, unknown>): boolean {
-  const manager = selectedManager();
   if (Object.hasOwn(pkg, "packageManager")) return false;
+  const manager = selectedManager();
   const floor = declaredEngines[manager];
   if (floor !== undefined && !isOpenEngineFloor(floor)) return false;
   const devEngines = pkg["devEngines"];
