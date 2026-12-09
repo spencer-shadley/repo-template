@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 
-export type SupplyChainRule = "SC1" | "SC2" | "SC3" | "SC4" | "SC5";
+// SC1 (`engine-strict=true`) is retired: open engine floors have no ceiling to enforce, and a
+// strict engine check turned every newer toolchain into a hard install failure (no-pins,
+// spencer-shadley/code#16304).
+export type SupplyChainRule = "SC2" | "SC3" | "SC4" | "SC5";
 
 export interface SupplyChainViolation {
   readonly rule: SupplyChainRule;
@@ -12,7 +15,6 @@ export interface SupplyChainViolation {
 }
 
 interface Inputs {
-  readonly npmrc: string;
   readonly workspace: string;
   readonly packageJson: string;
 }
@@ -83,10 +85,6 @@ function isBareExactVersion(value: string): boolean {
 
 export function checkSupplyChainControls(input: Inputs): SupplyChainViolation[] {
   const violations: SupplyChainViolation[] = [];
-  if (!/^engine-strict\s*=\s*true\s*$/mu.test(input.npmrc)) {
-    violations.push({ rule: "SC1", message: "SC1 .npmrc must declare engine-strict=true" });
-  }
-
   const minimumReleaseAge = scalarMinutes(input.workspace);
   if (minimumReleaseAge === null || minimumReleaseAge < 1440) {
     violations.push({
@@ -130,7 +128,6 @@ function rules(input: Inputs): SupplyChainRule[] {
 
 function runSelfTest(): void {
   const valid: Inputs = {
-    npmrc: "engine-strict=true\nignore-scripts=true\n",
     workspace: 'packages:\n  - "packages/*"\nminimumReleaseAge: 10080\nonlyBuiltDependencies: []\n',
     packageJson: JSON.stringify({
       packageManager: "pnpm@11.17.0",
@@ -156,7 +153,6 @@ function runSelfTest(): void {
     { engines: enrolled.engines },
   ];
   for (const pkg of rejected) assert.deepEqual(rules({ ...valid, packageJson: JSON.stringify(pkg) }), ["SC4"]);
-  assert.deepEqual(rules({ ...valid, npmrc: "ignore-scripts=true\n" }), ["SC1"]);
   assert.deepEqual(rules({ ...valid, workspace: valid.workspace.replace("10080", "100") }), ["SC2"]);
   assert.deepEqual(
     rules({ ...valid, workspace: valid.workspace.replace("onlyBuiltDependencies: []\n", "") }),
@@ -179,7 +175,6 @@ function main(): void {
     return;
   }
   const violations = checkSupplyChainControls({
-    npmrc: readFileSync(".npmrc", "utf8"),
     workspace: readFileSync("pnpm-workspace.yaml", "utf8"),
     packageJson: readFileSync("package.json", "utf8"),
   });

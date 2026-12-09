@@ -607,10 +607,6 @@ function verifyPackage(): void {
   if (!hasExactToolchainBoundary(packageJson)) {
     throw new Error("package boundary does not match the exact v2 toolchain");
   }
-  const npmrc = fs.readFileSync(path.join(root, ".npmrc"), "utf8");
-  if (!/^engine-strict\s*=\s*true\s*$/mu.test(npmrc)) {
-    throw new Error(".npmrc must declare engine-strict=true");
-  }
   const lock = fs.readFileSync(path.join(root, "pnpm-lock.yaml"), "utf8");
   if (
     !lock.includes("lockfileVersion: '9.0'") ||
