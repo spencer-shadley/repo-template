@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import process from "node:process";
 
-// SC1 (`engine-strict=true`) is retired: open engine floors have no ceiling to enforce, and a
-// strict engine check turned every newer toolchain into a hard install failure (no-pins,
-// spencer-shadley/code#16304).
+// SC1 (`engine-strict=true`) is retired: open engine floors have no ceiling to enforce, and strict
+// mode turns any dependency whose `engines` range excludes the running toolchain into a hard
+// install failure (no-pins, spencer-shadley/code#16304).
 export type SupplyChainRule = "SC2" | "SC3" | "SC4" | "SC5";
 
 export interface SupplyChainViolation {
