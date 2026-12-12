@@ -67,6 +67,9 @@ void test("released inert seed closes over exactly its selected safe bytes", () 
   const selection = generatedRelease().selection;
   assert.ok(isSeedSelection(selection));
   assert.equal(selection.entryCount, payload.entryCount);
+  // The template retains its own release notes but no longer ships them to adopters.
+  assert.ok(fs.existsSync(path.join(root, "CHANGELOG.md")));
+  assert.equal(payload.entries.some((entry) => entry.path === "CHANGELOG.md"), false);
   assert.deepEqual(
     selection.entries.map((entry) => entry.path),
     payload.entries.map((entry) => entry.path),
@@ -85,7 +88,6 @@ void test("released inert seed closes over exactly its selected safe bytes", () 
     [
       ".ops/README.md",
       "AGENTS.md",
-      "CHANGELOG.md",
       "CLAUDE.md",
       "GEMINI.md",
       "PRIORITIES.md",
