@@ -122,7 +122,8 @@ The paired rollout acceptance therefore records:
 4. Two simultaneous installs from different checkouts can consume the store; prune cannot enter its destructive phase until both release it, and normal completion or owned cleanup settles the native scope.
 5. Older or differently scoped consumers remain explicit adoption residuals until their owner migrates them.
 
-The focused contract test uses the actual installed Corepack dispatcher with private fake
+The focused contract test uses the Corepack command on PATH (or the explicit
+`REPO_TEMPLATE_COREPACK_CLI` JavaScript entrypoint) with private fake
 manager binaries, private Known Good files, and networking disabled. It tests dispatch,
 pin preservation, home separation, and incompatible readiness commands. It does not run
 pnpm, prune a store, qualify Windows native exclusion, or establish fleet adoption.
