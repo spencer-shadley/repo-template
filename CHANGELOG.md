@@ -6,6 +6,16 @@ one entry per user-visible or structural change.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-14
+
+Gmail Markdown is the canary. It has the smallest verify surface among the leaf repos inspected
+that still carry the changelog and the affected adoption guidance. Its credential-free browser
+fixture can exercise the extension after the documentation migration. Apply the
+[canary exposure and incident criteria](docs/MIGRATION.md#rollout-order) to the migration PR's
+changed files. Cover the retired template paths and guidance, preserved consumer-owned history,
+and any affected overlay and provisioning behavior. Repo Factory owns create-only consumer
+validation against the candidate and the published tag.
+
 ### Changed
 - **Stop distributing a hand-written CHANGELOG to adopters (spencer-shadley/code#17201):** `template-manifest.json` now marks `CHANGELOG.md` as `self`, so template adoption no longer writes or merges a `CHANGELOG.md` into adopted repositories, and the shipped `AGENTS.md` drops the "CHANGELOG.md: AI-maintained" docs-sync rule. In fleet service repos git history (squash commit message plus PR title and body) is the only per-change record. The template's own versioned release notes (this file, `TEMPLATE_VERSION`, `check-semver-changelog.ts`, `check-changelog-structure.ts`, `rotate-changelog-weekly.ts`) are unchanged. Spencer: "Anything related to migration, deletion, supersession, etc. that you find should be commissioned. Those are ASAP fixes." MAJOR (adopters stop receiving a file; existing copies are deleted by their own code#17201 PRs).
 - **Drop `engine-strict=true` and `save-exact=true` from the template `.npmrc` (spencer-shadley/code#16304, AI-First stack §9.2 SP-2, Spencer: "approved"):** `save-exact=true` saved every new dependency as an exact pin. `engine-strict=true` adds nothing against the template's own open `>=` floors, but it turns any dependency whose `engines` range excludes the running Node or pnpm into a hard install failure. That is ceiling enforcement by another route. The `.npmrc` keeps `strict-peer-dependencies=true`. Retire supply-chain rule SC1 and the `verifyPackage` `engine-strict` requirement, which demanded the removed setting. The `packageManager: "pnpm@11.17.0"` constants in the adoption-shell contract are unchanged here (held for a later wave). PATCH.

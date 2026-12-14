@@ -426,11 +426,6 @@ for (const file of trackedFiles) {
 if (fs.existsSync(path.join(root, ".github", "ISSUE_TEMPLATE"))) {
   boundaryErrors.push("working tree must not contain .github/ISSUE_TEMPLATE");
 }
-const workingVersion = fs.readFileSync(path.join(root, "TEMPLATE_VERSION"), "utf8");
-if (workingVersion.trim() !== "3.3.0") {
-  boundaryErrors.push("TEMPLATE_VERSION must publish inert-seed closure release 3.3.0");
-}
-
 if (process.argv.includes("--portable-charter")) {
   if (portableCharterErrors.length > 0) {
     console.error("portable charter:", portableCharterErrors);
