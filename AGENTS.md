@@ -265,7 +265,6 @@ interaction events.
 ## Onboarding / docs to keep in sync
 
 - **In-app tutorial surface:** {{TUTORIAL_SURFACE}}  <!-- TODO(setup): update it when flows/interactions change, or n/a — omit for this stack -->
-- **CHANGELOG.md:** AI-maintained — update it when a plan changes user-facing behavior.
 {{DESIGN_SYNC_RULE}}  <!-- TODO(setup): if it has a synced design system, rebuild bundle + re-sync on token/component change; else n/a — omit for this stack -->
 
 ## Autonomy policy
