@@ -24,7 +24,7 @@ function corepackCommand(): { command: string; prefix: string[]; shell: boolean 
     assert.ok(path.isAbsolute(explicit) && existsSync(explicit), "explicit Corepack CLI must be an existing absolute path");
     return { command: process.execPath, prefix: [explicit], shell: false };
   }
-  return { command: process.platform === "win32" ? "corepack.cmd" : "corepack", prefix: [], shell: process.platform === "win32" };
+  return { command: "corepack", prefix: [], shell: process.platform === "win32" };
 }
 
 void test("the published package export carries one versionless fleet selection", () => {
@@ -42,11 +42,18 @@ void test("the published package export carries one versionless fleet selection"
 
 void test("released Corepack applies the versionless consumer contract", async (t) => {
   const cli = corepackCommand();
-  const probe = spawnSync(cli.command, [...cli.prefix, "--version"], { encoding: "utf8", shell: cli.shell });
-  if (probe.error && "code" in probe.error && probe.error.code === "ENOENT") {
+  // cmd.exe itself starts successfully even when the requested command does not exist.
+  const where = process.env["SystemRoot"] ? path.join(process.env["SystemRoot"], "System32", "where.exe") : "where.exe";
+  const location = process.platform === "win32" && cli.shell
+    ? spawnSync(where, ["corepack"], { encoding: "utf8", timeout: 10_000 }) : undefined;
+  assert.equal(location?.error, undefined, location?.error?.message);
+  const missingOnWindows = location?.status === 1;
+  const probe = spawnSync(cli.command, [...cli.prefix, "--version"], { encoding: "utf8", shell: cli.shell, timeout: 10_000 });
+  if (missingOnWindows || (probe.error && "code" in probe.error && probe.error.code === "ENOENT")) {
     t.skip("Corepack is unavailable on PATH; set REPO_TEMPLATE_COREPACK_CLI to an installed dispatcher JS entrypoint");
     return;
   }
+  assert.equal(probe.error, undefined, probe.error?.message);
   const fixture = mkdtempSync(path.join(tmpdir(), "template-corepack-selection-"));
   let settled = true;
   t.after(() => {
