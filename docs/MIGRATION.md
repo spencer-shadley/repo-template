@@ -23,11 +23,12 @@ Issue intake is inherited from [`spencer-shadley/.github`](https://github.com/sp
    Windows/NTFS, copying `docs/ARCHITECTURE.md` over an existing `docs/architecture.md` can silently
    overwrite content in place. Treat that as the same file and merge or skip by policy.
 4. For `copy` entries, copy the file only when it is truly missing after the case-insensitive check.
-5. For `merge` entries, merge by hand: `AGENTS.md`, `.gitignore`, `CHANGELOG.md`, and `README.md`
-   are never blindly replaced. `.gitignore` must still gain the template secret patterns and plan
+5. Merge `merge` entries by hand. For example, merge `AGENTS.md`, `.gitignore`, and `README.md`
+   with the destination files. `.gitignore` must still gain the template secret patterns and plan
    sidecar ignores even when the repo already has a mature ignore file.
 6. Do not copy `self` or `generated` entries into the target repo except through the specific
-   migration mechanism that owns them.
+   migration mechanism that owns them. `CHANGELOG.md` is `self` and records repo-template releases.
+   Existing consumer changelogs are handled by [the changelog retirement](https://github.com/spencer-shadley/code/issues/17201).
 
 For non-Node repos, translate Node-flavored seeds instead of copying them literally. Python repos
 typically need `__pycache__/`, `.pytest_cache/`, `.venv/`, and `venv/` ignores, and CI cadence notes
