@@ -18,18 +18,13 @@ const selection = qualityRequire("@spencer-shadley/repo-quality/package-manager-
   channel: string;
 };
 
-function corepackCli(): string | undefined {
+function corepackCommand(): { command: string; prefix: string[]; shell: boolean } {
   const explicit = process.env["REPO_TEMPLATE_COREPACK_CLI"];
   if (explicit) {
     assert.ok(path.isAbsolute(explicit) && existsSync(explicit), "explicit Corepack CLI must be an existing absolute path");
-    return explicit;
+    return { command: process.execPath, prefix: [explicit], shell: false };
   }
-  const locations = [
-    ...(process.env["COREPACK_ROOT"] ? [path.join(process.env["COREPACK_ROOT"], "dist/corepack.js")] : []),
-    path.resolve(path.dirname(process.execPath), "../lib/node_modules/corepack/dist/corepack.js"),
-    path.resolve(path.dirname(process.execPath), "node_modules/corepack/dist/corepack.js"),
-  ];
-  return locations.find((candidate) => existsSync(candidate));
+  return { command: "corepack", prefix: [], shell: process.platform === "win32" };
 }
 
 void test("the published package export carries one versionless fleet selection", () => {
@@ -46,12 +41,19 @@ void test("the published package export carries one versionless fleet selection"
 });
 
 void test("released Corepack applies the versionless consumer contract", async (t) => {
-  const cli = corepackCli();
-  if (!cli) {
-    t.skip("Corepack is unavailable; set REPO_TEMPLATE_COREPACK_CLI to the installed dispatcher JS entrypoint");
+  const cli = corepackCommand();
+  // cmd.exe itself starts successfully even when the requested command does not exist.
+  const where = process.env["SystemRoot"] ? path.join(process.env["SystemRoot"], "System32", "where.exe") : "where.exe";
+  const location = process.platform === "win32" && cli.shell
+    ? spawnSync(where, ["corepack"], { encoding: "utf8", timeout: 10_000 }) : undefined;
+  assert.equal(location?.error, undefined, location?.error?.message);
+  const missingOnWindows = location?.status === 1;
+  const probe = spawnSync(cli.command, [...cli.prefix, "--version"], { encoding: "utf8", shell: cli.shell, timeout: 10_000 });
+  if (missingOnWindows || (probe.error && "code" in probe.error && probe.error.code === "ENOENT")) {
+    t.skip("Corepack is unavailable on PATH; set REPO_TEMPLATE_COREPACK_CLI to an installed dispatcher JS entrypoint");
     return;
   }
-  const cliPath: string = cli;
+  assert.equal(probe.error, undefined, probe.error?.message);
   const fixture = mkdtempSync(path.join(tmpdir(), "template-corepack-selection-"));
   let settled = true;
   t.after(() => {
@@ -95,8 +97,9 @@ void test("released Corepack applies the versionless consumer contract", async (
   const env = Object.fromEntries(Object.entries(process.env)
     .filter(([key]) => !/^(?:COREPACK_|npm_config_|pnpm_config_|NODE_OPTIONS$|NODE_PATH$)/iu.test(key)));
   function run(args: string[], cache = home) {
-    const result = spawnSync(process.execPath, [cliPath, ...args], {
+    const result = spawnSync(cli.command, [...cli.prefix, ...args], {
       cwd: checkout, encoding: "utf8", timeout: 10_000, maxBuffer: 64 * 1024,
+      shell: cli.shell,
       env: { ...env, HOME: fixture, USERPROFILE: fixture, COREPACK_HOME: cache,
         COREPACK_ENABLE_NETWORK: "0", COREPACK_ENABLE_DOWNLOAD_PROMPT: "0", COREPACK_ENV_FILE: "0",
         COREPACK_ENABLE_AUTO_PIN: "0", COREPACK_ENABLE_PROJECT_SPEC: "1", COREPACK_ENABLE_STRICT: "1",
