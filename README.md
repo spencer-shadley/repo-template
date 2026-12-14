@@ -42,7 +42,6 @@ audit, the autonomous loop) rely on these paths.
 | `plans/archive/` | archived completed plan specs/results/logs |
 | `TODO.md` | one-shot setup survey (deleted once setup completes) |
 | `docs/ARCHITECTURE.md` | the system map agents load when entering cold |
-| `CHANGELOG.md` | Keep-a-Changelog + the *Unchanged (intentional)* frozen-namespace section |
 | `GEMINI.md` | thin pointer (every agent tool gets one; all point at AGENTS.md) |
 | `.gitignore` | secret/transient ignore baseline, including incident-log tracking exceptions |
 | `.github/workflows/ci.yml` | advisory clean-room CI skeleton |
