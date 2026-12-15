@@ -6,6 +6,16 @@ one entry per user-visible or structural change.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-14
+
+Gmail Markdown is the canary. It has the smallest verify surface among the leaf repos inspected
+that still carry the changelog and the affected adoption guidance. Its credential-free browser
+fixture can exercise the extension after the documentation migration. Apply the
+[canary exposure and incident criteria](docs/MIGRATION.md#rollout-order) to the migration PR's
+changed files. Cover the retired template paths and guidance, preserved consumer-owned history,
+and any affected overlay and provisioning behavior. Repo Factory owns create-only consumer
+validation against the candidate and the published tag.
+
 ### Changed
 - **Test the Corepack dispatcher consumers actually invoke (repo-template#586):** the package-manager selection test uses the command on PATH instead of assuming the active Node installation's bundled copy is authoritative. The explicit JavaScript entrypoint override remains available for compatibility comparisons. PATCH.
 - **Stop distributing a hand-written CHANGELOG to adopters (spencer-shadley/code#17201):** `template-manifest.json` now marks `CHANGELOG.md` as `self`, so template adoption no longer writes or merges a `CHANGELOG.md` into adopted repositories, and the shipped `AGENTS.md` drops the "CHANGELOG.md: AI-maintained" docs-sync rule. In fleet service repos git history (squash commit message plus PR title and body) is the only per-change record. The template's own versioned release notes (this file, `TEMPLATE_VERSION`, `check-semver-changelog.ts`, `check-changelog-structure.ts`, `rotate-changelog-weekly.ts`) are unchanged. Spencer: "Anything related to migration, deletion, supersession, etc. that you find should be commissioned. Those are ASAP fixes." MAJOR (adopters stop receiving a file; existing copies are deleted by their own code#17201 PRs).

@@ -492,19 +492,19 @@ test("SVC1: enforces one authoritative SemVer per released public contract and v
 });
 
 test("discoverPublicContracts discovers independent public contracts and tags derived metadata", () => {
-  const rootDir = fileURLToPath(new URL("../../../", import.meta.url));
-  const contracts = discoverPublicContracts(rootDir);
+  const root = new URL("../../../", import.meta.url);
+  const contracts = discoverPublicContracts(fileURLToPath(root));
 
   const template = contracts.find((c) => c.name === "template");
   assert.ok(template);
   assert.equal(template.path, "TEMPLATE_VERSION");
-  assert.equal(template.version, "3.3.0");
+  assert.equal(template.version, readFileSync(new URL("TEMPLATE_VERSION", root), "utf8").trim());
   assert.equal(template.isDerived, undefined);
 
   const derived = contracts.find((c) => c.name === "repository-derived");
   assert.ok(derived);
   assert.equal(derived.path, "VERSION");
-  assert.equal(derived.version, "3.3.0");
+  assert.equal(derived.version, readFileSync(new URL("VERSION", root), "utf8").trim());
   assert.equal(derived.isDerived, true);
 
   const repoQuality = contracts.find((c) => c.name === "@spencer-shadley/repo-quality");
