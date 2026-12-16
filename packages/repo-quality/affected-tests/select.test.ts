@@ -8,7 +8,8 @@ import { parseModuleEdges } from "./imports.ts";
 import { topLevelSideEffectFree } from "./purity.ts";
 import { changedScriptText, selectAffectedTests, type UpstreamInput } from "./select.ts";
 
-function select(changedPaths: string[], contents: Record<string, string>, changedScripts: string[] = [], upstream?: UpstreamInput) {
+/** Selects for `changedPaths`; the base revision is `base`, or the same text as now (a change to function bodies). */
+function select(changedPaths: string[], contents: Record<string, string>, changedScripts: string[] = [], upstream?: UpstreamInput, base = contents) {
   return selectAffectedTests({
     changedPaths,
     files: Object.keys(contents).filter((file) => !file.startsWith("node_modules/")),
@@ -18,8 +19,25 @@ function select(changedPaths: string[], contents: Record<string, string>, change
       if (text === undefined) throw new Error(`missing ${file}`);
       return text;
     },
+    readBaseFile: (file) => base[file],
     changedScripts,
   });
+}
+
+/** Writes `files` under a temp root and returns the tests that fail when run with Node. */
+function failingTests(files: Record<string, string>): string[] {
+  const root = mkdtempSync(path.join(tmpdir(), "affected-589-"));
+  try {
+    writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    const env = { ...process.env, NODE_OPTIONS: "" };
+    return Object.keys(files).filter((file) => file.endsWith(".test.ts") && spawnSync(process.execPath, [path.join(root, file)], { encoding: "utf8", env }).status !== 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 }
 
 void test("selects tests that import the changed file through any chain", () => {
@@ -399,23 +417,32 @@ void test("every test that fails at runtime after a change is selected: barrel l
     "test/middle.test.ts": 'import { middle } from "../src/middle.ts";\nmiddle();',
     "test/hub-other.test.ts": 'import { other } from "../src/hub.ts";\nif (other !== 1) throw new Error("other");',
   };
-  const root = mkdtempSync(path.join(tmpdir(), "affected-589-"));
-  try {
-    writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
-    for (const [file, text] of Object.entries(files)) {
-      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-      writeFileSync(path.join(root, file), text);
-    }
-    const tests = Object.keys(files).filter((file) => file.endsWith(".test.ts"));
-    const failing = tests.filter((file) => spawnSync(process.execPath, [path.join(root, file)], { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" } }).status !== 0);
-    assert.deepEqual(failing, ["test/barrel-other.test.ts", "test/consumer.test.ts", "test/middle.test.ts"]);
-    const selected = new Set([...select(["src/changed.ts"], files).tests, ...select(["src/run.ts"], files).tests]);
-    for (const file of failing) assert.ok(selected.has(file), `${file} fails but is not selected`);
-    assert.ok(!selected.has("test/hub-other.test.ts"), "importers of a barrel's other names stay out when loading the change runs nothing");
-    const declarations = { ...files, "src/changed.ts": "export interface Config { a: number }\nexport const changed = 2;" };
-    assert.deepEqual(select(["src/changed.ts"], declarations).tests, ["test/consumer.test.ts"], "a side-effect-free change reaches only what loads it directly or uses its names");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
+  const failing = failingTests(files);
+  assert.deepEqual(failing, ["test/barrel-other.test.ts", "test/consumer.test.ts", "test/middle.test.ts"]);
+  const selected = new Set([...select(["src/changed.ts"], files).tests, ...select(["src/run.ts"], files).tests]);
+  for (const file of failing) assert.ok(selected.has(file), `${file} fails but is not selected`);
+  assert.ok(!selected.has("test/hub-other.test.ts"), "importers of a barrel's other names stay out when loading the change runs nothing");
+  const declarations = { ...files, "src/changed.ts": "export interface Config { a: number }\nexport const changed = 2;" };
+  assert.deepEqual(select(["src/changed.ts"], declarations).tests, ["test/consumer.test.ts"], "a side-effect-free change reaches only what loads it directly or uses its names");
+  assert.ok(select(["src/changed.ts"], declarations, [], undefined, {}).tests.includes("test/consumer.test.ts"), "a new file has no base effect to lose");
+});
+
+void test("a barrel's other importers are selected when loading the change throws, lost an effect, or stops linking", () => {
+  const barrel = {
+    "src/other.ts": "export const other = 1;",
+    "src/barrel.ts": 'export { changed } from "./changed.ts";\nexport { other } from "./other.ts";',
+    "test/barrel-other.test.ts": 'import { other } from "../src/barrel.ts";\nif (other !== 1 || (globalThis as { ready?: boolean }).ready !== true) throw new Error("not ready");',
+  };
+  const before = { ...barrel, "src/ready.ts": "(globalThis as { ready?: boolean }).ready = true;", "src/changed.ts": 'import "./ready.ts";\nexport const changed = 1;' };
+  const cases: Record<string, string>[] = [
+    { ...before, "src/changed.ts": 'import "./ready.ts";\nexport const changed = missingGlobal;' },
+    { ...before, "src/changed.ts": "export const changed = 1;" },
+    { ...before, "src/changed.ts": 'import "./ready.ts";\nexport const renamed = 1;' },
+  ];
+  assert.deepEqual(failingTests(before), []);
+  for (const after of cases) {
+    assert.deepEqual(failingTests(after), ["test/barrel-other.test.ts"], after["src/changed.ts"]);
+    assert.ok(select(["src/changed.ts"], after, [], undefined, before).tests.includes("test/barrel-other.test.ts"), after["src/changed.ts"]);
   }
 });
 

@@ -14,6 +14,9 @@ const CALL = /(?:[\w$)\]>]\s*\(|[\w$)\]]\s*`|\bnew\b|\bawait\b|\byield\b|\bdelet
 const DECLARATION = /^(?:declare\b|interface\b|type\s*(?:[\w$]+\s*[<=]|\{|\*))/u;
 const BINDING = /^(?:const|let|var)\s/u;
 const ARROW = /^(?:async\s*)?(?:\(\)|[\w$]+)\s*(?::[^=]*?)?=>([^]*)$/u;
+/** A name read at load (not a member, digit suffix or regex flag); reading one can throw (TDZ, undefined base). */
+const NAME_READ = /(?<![\w$./])(?!\$\{)[A-Za-z_$][\w$]*/gu;
+const LITERAL_WORDS = new Set(["true", "false", "null", "undefined", "NaN", "Infinity", "as", "const", "satisfies"]);
 const STATIC_CODE = /\bstatic\s*\{|@|\bstatic\s+(?:readonly\s+)?[\w$#]+\s*(?::[^=;\n]+)?=([^;\n]*)/gu;
 
 /** Opening bracket -> closing bracket. */
@@ -80,7 +83,7 @@ function step(scan: Scan): boolean {
   const char = scan.source[scan.index] ?? "", next = scan.source[scan.index + 1];
   if (char === "/" && (next === "/" || next === "*")) return comment(scan, next === "*");
   if (char === "'" || char === "\"" || (char === "/" && REGEX_AFTER.test(scan.out.slice(-24)))) {
-    scan.out += char === "/" ? "/r/" : "\"\"";
+    scan.out += char === "/" ? "/0/" : "\"\"";
     scan.index = skipQuoted(scan.source, scan.index, char);
     return true;
   }
@@ -163,38 +166,53 @@ function declaredFunction(flat: string): boolean {
   return !text.includes("=") && (text.endsWith("{}") || !text.includes("{"));
 }
 
-/** An initializer evaluated at load: a function value (its body runs later) or an expression that calls nothing. */
+/**
+ * An initializer evaluated at load that cannot throw or act: a function value (its body runs later) or an expression
+ * of literals only. Reading any name can throw (`missingGlobal`, `config.missing.key`, a binding still in its TDZ).
+ */
 function pureInitializer(text: string): boolean {
   const flat = flatten(text.trim());
   if (flat === undefined) return false;
   const arrow = ARROW.exec(flat);
   if (arrow) return !(arrow[1] ?? "").includes(",");
   if (/^(?:async\s+)?function\b/u.test(flat)) return declaredFunction(flat);
-  return !CALL.test(text);
+  if (CALL.test(text)) return false;
+  for (const [name] of text.matchAll(NAME_READ)) {
+    if (!LITERAL_WORDS.has(name)) return false;
+  }
+  return true;
 }
 
-/** A class runs code at load only through its heritage expression, decorators and static initializers or blocks. */
+/** `text` split at commas outside brackets. */
+function topLevelParts(text: string): string[] {
+  const parts = [""];
+  let depth = 0;
+  for (const char of text) {
+    if (PAIRS[char] !== undefined) depth += 1;
+    else if (char === ")" || char === "]" || char === "}") depth -= 1;
+    const last = parts.length - 1;
+    if (char === "," && depth === 0) parts.push("");
+    else parts[last] = `${parts[last] ?? ""}${char}`;
+  }
+  return parts;
+}
+
+/** A class runs code at load through its heritage expression, decorators and static initializers or blocks. */
 function pureClass(statement: string, flat: string): boolean {
   const text = bare(flat);
-  if (!text.endsWith("{}") || text.indexOf("{") !== text.length - 2 || CALL.test(text.slice(0, -2))) return false;
+  if (!text.endsWith("{}") || text.indexOf("{") !== text.length - 2 || /\bextends\b/u.test(text)) return false;
   for (const match of statement.matchAll(STATIC_CODE)) {
     if (match[1] === undefined || !pureInitializer(match[1])) return false;
   }
   return true;
 }
 
-/** `const a = 1, b = () => c()`: pure when nothing after the first top-level `=` runs code at load. */
+/** `const a = 1, b = () => c()`: pure when every declarator is a plain name whose initializer is pure. */
 function pureBinding(text: string): boolean {
-  let depth = 0;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index] ?? "";
-    if (PAIRS[char] !== undefined) depth += 1;
-    else if (char === ")" || char === "]" || char === "}") depth -= 1;
-    else if (char === "=" && depth === 0 && !/[=>]/u.test(text[index + 1] ?? "") && !/[=!<>]/u.test(text[index - 1] ?? "")) {
-      return pureInitializer(text.slice(index + 1));
-    }
-  }
-  return true;
+  return topLevelParts(text.replace(BINDING, "")).every((part) => {
+    const declarator = /^\s*[\w$]+\s*(?::[^=]*)?(?:=(?![=>])([^]*))?$/u.exec(part);
+    return declarator !== null && (declarator[1] === undefined || pureInitializer(declarator[1]));
+  });
 }
 
 function pureDeclaration(statement: string): boolean {
@@ -209,7 +227,7 @@ function pureDeclaration(statement: string): boolean {
   if (/^(?:abstract\s+)?class\b/u.test(flat)) return pureClass(text, flat);
   if (isDefault) return pureInitializer(text);
   if (DECLARATION.test(flat)) return true;
-  if (/^(?:const\s+)?enum\b/u.test(flat)) return !CALL.test(text);
+  if (/^(?:const\s+)?enum\b/u.test(flat)) return false;
   if (BINDING.test(flat)) return pureBinding(text);
   if (exported) return /^(?:\{\}|\*|as\s+namespace\b)/u.test(flat);
   if (/^import\b/u.test(flat)) return !/^import\s*(?:""|\(|\.)/u.test(flat);
@@ -235,4 +253,65 @@ export function loadsSideEffectFree(
     for (const loaded of loads.get(next) ?? []) seen.add(loaded);
   }
   return true;
+}
+
+/** `{ a, b as c, type T }` -> a, c (type-only entries skipped). */
+function listedNames(text: string, names: Set<string>): void {
+  for (const entry of text.slice(text.indexOf("{") + 1, text.indexOf("}")).split(",")) {
+    const tokens = entry.trim().split(/\s+/u).filter(Boolean);
+    if (tokens.length === 0 || (tokens[0] === "type" && tokens.length > 1 && tokens[1] !== "as")) continue;
+    names.add((tokens.length >= 3 && tokens.at(-2) === "as" ? tokens.at(-1) : tokens[0]) ?? "");
+  }
+}
+
+/** `export function f`, `export class C`, `export const a = 1, b = 2` -> its names; undefined when not listable. */
+function declaredNames(text: string): string[] | undefined {
+  const binding = /^export\s+(?:const|let|var)\s/u.exec(text);
+  if (binding) {
+    const names: string[] = [];
+    for (const part of topLevelParts(text.slice(binding[0].length))) {
+      const name = /^\s*([\w$]+)/u.exec(part)?.[1];
+      if (name === undefined) return undefined;
+      names.push(name);
+    }
+    return names;
+  }
+  const words = text.replace(/^export\s+/u, "").replaceAll("*", " ").split(/\s+/u).filter(Boolean);
+  const keyword = words.findIndex((word) => ["function", "class", "enum"].includes(word));
+  const name = keyword < 0 ? undefined : /^[\w$]+/u.exec(words[keyword + 1] ?? "")?.[0];
+  return name === undefined ? undefined : [name];
+}
+
+/** One export statement's runtime names into `names`; false when they cannot be listed (`export *`, destructuring). */
+function exportStatementNames(text: string, names: Set<string>): boolean {
+  if (!/^export\b/u.test(text) || /^export\s+(?:declare|type|interface)\b/u.test(text)) return true;
+  if (/^export\s+default\b/u.test(text)) {
+    names.add("default");
+    return true;
+  }
+  if (/^export\s*\{/u.test(text)) {
+    listedNames(text, names);
+    return true;
+  }
+  if (/^export\s*\*/u.test(text)) {
+    const rest = text.replace(/^export\s*\*/u, "").trim();
+    if (!rest.startsWith("as ")) return false;
+    names.add(rest.slice(3).trim().split(/\s/u, 1)[0] ?? "");
+    return true;
+  }
+  const declared = declaredNames(text);
+  for (const name of declared ?? []) names.add(name);
+  return declared !== undefined;
+}
+
+/**
+ * The runtime names a module exports (types excluded), or undefined when they cannot be listed (`export *`,
+ * destructured exports, an unreadable statement). A barrel re-exporting a name missing here fails ESM linking.
+ */
+export function runtimeExportNames(source: string): Set<string> | undefined {
+  const code = codeSkeleton(source);
+  const statements = code === undefined ? undefined : topLevelStatements(code);
+  if (statements === undefined) return undefined;
+  const names = new Set<string>();
+  return statements.every((statement) => exportStatementNames(statement.trim(), names)) ? names : undefined;
 }

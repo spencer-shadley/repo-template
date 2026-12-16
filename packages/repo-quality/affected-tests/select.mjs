@@ -39,7 +39,7 @@
  */
 import path from "node:path";
 import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.mjs";
-import { loadsSideEffectFree, topLevelSideEffectFree } from "./purity.mjs";
+import { reachChange } from "./change.mjs";
 import { Impact } from "./reach.mjs";
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SELFCHECK_FILE = /\.selfcheck\.[cm]?[jt]sx?$/;
@@ -255,17 +255,6 @@ function buildGraph(files, readFile) {
     }
     return { importers, dependents, loads, literalNamers, directoryNamers, bareImporters, pathTokens, tracked, basenameCounts };
 }
-/** A file whose own top level runs nothing at load (purity.ts); a deleted file fails every load. */
-function sideEffectFreeFile(file, readFile) {
-    if (!CODE_FILE.test(file) || DECLARATION_FILE.test(file))
-        return true;
-    try {
-        return topLevelSideEffectFree(readFile(file));
-    }
-    catch {
-        return false;
-    }
-}
 /** Runnable files whose text names `file` (see tokenNames). */
 function referencesTo(graph, file) {
     const found = new Set();
@@ -470,10 +459,7 @@ export function selectAffectedTests(input) {
     const impact = new Impact(graph.dependents, select);
     const sideEffectFree = new Map();
     for (const file of changedPaths) {
-        if (loadsSideEffectFree(file, graph.loads, (next) => sideEffectFreeFile(next, input.readFile), sideEffectFree))
-            impact.reachWhole(file, "changed", file);
-        else
-            impact.reachEvaluation(file, "changed", file);
+        reachChange(file, graph, { readFile: input.readFile, readBaseFile: input.readBaseFile, isCode: (next) => CODE_FILE.test(next) && !DECLARATION_FILE.test(next) }, impact, sideEffectFree);
         for (const owner of fixtureOwners(file, runnable))
             select(owner, "fixture", file);
     }

@@ -37,7 +37,7 @@
  */
 import path from "node:path";
 import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.ts";
-import { loadsSideEffectFree, topLevelSideEffectFree } from "./purity.ts";
+import { reachChange } from "./change.ts";
 import { Impact, type Dependent } from "./reach.ts";
 
 export type AffectedEdge = "changed" | "import" | "reference" | "fixture" | "script" | "directory" | "literal" | "package" | "runner" | "trace";
@@ -55,6 +55,8 @@ export interface SelectionInput {
   /** Tracked plus untracked files in the working tree, repo-relative. */
   files: readonly string[];
   readFile: (file: string) => string;
+  /** A changed file's text in the base revision, undefined when it is new. Without it no change prunes by name. */
+  readBaseFile?: (file: string) => string | undefined;
   /** Script names whose command text differs from the base package.json, with that text. */
   changedScripts?: readonly string[];
   /** Installed internal packages, whose contents change without a commit here. */
@@ -320,16 +322,6 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
   return { importers, dependents, loads, literalNamers, directoryNamers, bareImporters, pathTokens, tracked, basenameCounts };
 }
 
-/** A file whose own top level runs nothing at load (purity.ts); a deleted file fails every load. */
-function sideEffectFreeFile(file: string, readFile: (file: string) => string): boolean {
-  if (!CODE_FILE.test(file) || DECLARATION_FILE.test(file)) return true;
-  try {
-    return topLevelSideEffectFree(readFile(file));
-  } catch {
-    return false;
-  }
-}
-
 /** Runnable files whose text names `file` (see tokenNames). */
 function referencesTo(graph: Graph, file: string): Set<string> {
   const found = new Set<string>();
@@ -521,8 +513,7 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
   const impact = new Impact(graph.dependents, select);
   const sideEffectFree = new Map<string, boolean>();
   for (const file of changedPaths) {
-    if (loadsSideEffectFree(file, graph.loads, (next) => sideEffectFreeFile(next, input.readFile), sideEffectFree)) impact.reachWhole(file, "changed", file);
-    else impact.reachEvaluation(file, "changed", file);
+    reachChange(file, graph, { readFile: input.readFile, readBaseFile: input.readBaseFile, isCode: (next) => CODE_FILE.test(next) && !DECLARATION_FILE.test(next) }, impact, sideEffectFree);
     for (const owner of fixtureOwners(file, runnable)) select(owner, "fixture", file);
   }
   if (input.upstream) selectUpstream(input.upstream, input.readFile, graph, changedPaths, runnable, impact, select);
