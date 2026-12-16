@@ -6,7 +6,8 @@
  *
  * Type-only syntax never loads a module, so it is no edge (repo-template#589): `import type`, `export type`,
  * `typeof import("x")`, a type-position `import("x").T`, and `type`-marked named specifiers. A statement whose named
- * specifiers are all `type`-marked is dropped as well: it carries no binding the importer can call.
+ * specifiers are all `type`-marked still loads the module (Node strips it to `import {} from "x"`), so it is a load
+ * of no names: it runs the module without using any binding.
  */
 import path from "node:path";
 const IMPORTABLE_EXTENSIONS = Object.freeze([".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"]);
@@ -128,8 +129,8 @@ function importEdge(match, source) {
         return { kind: "load", specifier, names: "*" };
     if (defaultName !== undefined)
         names.unshift("default");
-    // `import { type A } from "x"` (every specifier type-marked) holds nothing callable: no edge.
-    return names.length === 0 && namespace === undefined ? undefined : { kind: "load", specifier, names };
+    // `import { type A } from "x"` (every specifier type-marked) uses no binding but still runs the module.
+    return { kind: "load", specifier, names };
 }
 function exportEdge(match) {
     const [, typeOnly, clause, , specifier] = match;
@@ -139,8 +140,8 @@ function exportEdge(match) {
         return { kind: "reexport-all", specifier };
     if (clause.startsWith("*"))
         return { kind: "reexport", specifier, names: [[unquote(clause.replace(/^\*\s*as\s+/, "")), "*"]] };
-    const names = namedSpecifiers(clause);
-    return names.length === 0 ? undefined : { kind: "reexport", specifier, names };
+    // `export { type A } from "x"` hands on nothing but still runs the module.
+    return { kind: "reexport", specifier, names: namedSpecifiers(clause) };
 }
 /** True when the `import("x")` at `index` (match length `length`) is a type position: `typeof import("x")`, `import("x").T`. */
 function typePositionImport(source, index, length, closer) {

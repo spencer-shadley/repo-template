@@ -12,9 +12,11 @@
  * - changed: the test or selfcheck itself changed;
  * - import: it loads the changed file at runtime, directly or through a chain of relative imports. Type-only
  *   syntax is no edge (imports.ts). Past the changed file the chain follows bindings (repo-template#589): a module
- *   that imports a name the change reaches is reached as a whole, while a module that only re-exports (a barrel
- *   such as `export { a } from "./changed.ts"`) passes on just the names it re-exports, so importers of its other
- *   names stay out. Every direct importer of a changed file is reached;
+ *   that imports a name the change reaches, or hands on a namespace holding one, is reached as a whole, while a
+ *   module that only re-exports (a barrel such as `export { a } from "./changed.ts"`) passes on just the names it
+ *   re-exports, so importers of its other names stay out. That holds only when loading the changed file runs
+ *   nothing: unless its top level and everything it loads are declarations (purity.ts), the change is reached by
+ *   evaluation through every runtime load, re-exports included. Every direct importer of a changed file is reached;
  * - reference: it names a changed file, or a file reached as a whole, in source text (spawned scripts, fixture or
  *   contract reads). A written path names the tracked file it resolves to from the test's directory or any
  *   directory above it; one that resolves nowhere names a file whose path ends with it (or, when longer, ends
@@ -37,6 +39,7 @@
  */
 import path from "node:path";
 import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.mjs";
+import { loadsSideEffectFree, topLevelSideEffectFree } from "./purity.mjs";
 import { Impact } from "./reach.mjs";
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SELFCHECK_FILE = /\.selfcheck\.[cm]?[jt]sx?$/;
@@ -205,6 +208,7 @@ function buildGraph(files, readFile) {
             directories.add(parts.slice(0, end).join("/"));
     }
     const dependents = new Map();
+    const loads = new Map();
     const pathTokens = new Map();
     const basenameCounts = new Map();
     for (const file of files) {
@@ -225,6 +229,8 @@ function buildGraph(files, readFile) {
             for (const candidate of resolveImportCandidates(file, edge.specifier)) {
                 addTo(importers, candidate, file);
                 pushTo(dependents, candidate, { importer: file, edge });
+                if (tracked.has(candidate))
+                    addTo(loads, file, candidate);
             }
         }
         for (const match of source.matchAll(VALUE_IMPORT))
@@ -247,7 +253,18 @@ function buildGraph(files, readFile) {
         for (const token of pathTokensOf(file, source))
             pushTo(pathTokens, path.posix.basename(token.path), token);
     }
-    return { importers, dependents, literalNamers, directoryNamers, bareImporters, pathTokens, tracked, basenameCounts };
+    return { importers, dependents, loads, literalNamers, directoryNamers, bareImporters, pathTokens, tracked, basenameCounts };
+}
+/** A file whose own top level runs nothing at load (purity.ts); a deleted file fails every load. */
+function sideEffectFreeFile(file, readFile) {
+    if (!CODE_FILE.test(file) || DECLARATION_FILE.test(file))
+        return true;
+    try {
+        return topLevelSideEffectFree(readFile(file));
+    }
+    catch {
+        return false;
+    }
 }
 /** Runnable files whose text names `file` (see tokenNames). */
 function referencesTo(graph, file) {
@@ -450,9 +467,13 @@ export function selectAffectedTests(input) {
             reasons.set(file, { edge, from });
     };
     // Every changed file and what it reaches through runtime imports: each one is a source the tests may exercise.
-    const impact = new Impact(graph.dependents, graph.importers, select);
+    const impact = new Impact(graph.dependents, select);
+    const sideEffectFree = new Map();
     for (const file of changedPaths) {
-        impact.reachWhole(file, "changed", file);
+        if (loadsSideEffectFree(file, graph.loads, (next) => sideEffectFreeFile(next, input.readFile), sideEffectFree))
+            impact.reachWhole(file, "changed", file);
+        else
+            impact.reachEvaluation(file, "changed", file);
         for (const owner of fixtureOwners(file, runnable))
             select(owner, "fixture", file);
     }
@@ -558,7 +579,7 @@ function selectUpstream(upstream, readFile, graph, changedPaths, runnable, impac
             if (!isPackageSpecifier(specifier, name) || !upstreamGraph.reaches(specifier, name, files))
                 continue;
             for (const importer of importers)
-                impact.reachWhole(importer, "package", specifier);
+                impact.reachEvaluation(importer, "package", specifier);
         }
     }
 }

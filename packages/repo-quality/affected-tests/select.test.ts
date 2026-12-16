@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { parseModuleEdges } from "./imports.ts";
+import { topLevelSideEffectFree } from "./purity.ts";
 import { changedScriptText, selectAffectedTests, type UpstreamInput } from "./select.ts";
 
 function select(changedPaths: string[], contents: Record<string, string>, changedScripts: string[] = [], upstream?: UpstreamInput) {
@@ -263,18 +268,20 @@ void test("a change the runner preload loads selects every test and selfcheck; o
 
 // repo-template#589: type-only syntax, barrels, escaped namespaces and loose path matches no longer drag in unrelated tests.
 
-void test("type-only imports and re-exports load nothing; a mixed import keeps its value names", () => {
+void test("type-only imports and re-exports load nothing; inline type-only statements still run the module", () => {
   assert.deepEqual(parseModuleEdges([
     'import type { A } from "./a.ts";',
     'import type B from "./b.ts";',
-    'import { type C } from "./c.ts";',
     'export type { D } from "./d.ts";',
-    'export { type E } from "./e.ts";',
     'export type * from "./f.ts";',
     'type G = typeof import("./g.ts");',
     'let h: import("./h.ts").H;',
     'import type I = require("./i.ts");',
   ].join("\n")), []);
+  assert.deepEqual(parseModuleEdges('import { type C } from "./c.ts";\nexport { type E } from "./e.ts";'), [
+    { kind: "load", specifier: "./c.ts", names: [] },
+    { kind: "reexport", specifier: "./e.ts", names: [] },
+  ], "Node strips these to `import {} from`, which still evaluates the module");
   assert.deepEqual(parseModuleEdges('import { type A, b } from "./a.ts";\nimport D, { type E } from "./d.ts";'), [
     { kind: "load", specifier: "./a.ts", names: ["b"] },
     { kind: "load", specifier: "./d.ts", names: ["default"] },
@@ -352,14 +359,64 @@ function hubFixture(): Record<string, string> {
 void test("a hub that re-exports the changed module selects only importers of the names it hands on", () => {
   const selection = select(["src/lib/retained.ts"], hubFixture());
   assert.deepEqual(selection.tests, [
-    "test/binder.test.ts", "test/caller-user.test.ts", "test/index-retained.test.ts", "test/members.test.ts", "test/retained.test.ts",
+    "test/binder-user.test.ts", "test/binder.test.ts", "test/caller-user.test.ts", "test/index-retained.test.ts", "test/members.test.ts",
+    "test/retained.test.ts",
   ]);
   assert.deepEqual(selection.reasons["test/caller-user.test.ts"], { edge: "import", from: "src/lib/retained.ts" }, "a real caller chain is followed to the end");
-  assert.deepEqual(selection.reasons["test/binder.test.ts"], { edge: "import", from: "src/binder.ts (via src/lib/retained.ts)" }, "a handed-on namespace selects one step further, no more");
+  assert.deepEqual(selection.reasons["test/binder-user.test.ts"], { edge: "import", from: "src/lib/retained.ts" }, "a handed-on namespace may call any name in it: followed to the end");
   const spawn = select(["src/lib/spawn.ts"], hubFixture());
   assert.equal(spawn.tests.filter((file) => file.startsWith("test/commands/")).length, 40, "the names the commands use still select every one of them");
   assert.ok(spawn.tests.includes("test/index-other.test.ts"));
   assert.ok(!spawn.tests.includes("test/retained.test.ts"));
+});
+
+void test("a top level of declarations is side-effect free; one that calls, throws or imports for effect is not", () => {
+  for (const source of [
+    'import { a } from "./a.ts";\nexport function f() { return a(); }',
+    'const MAX = 32 * 1024, RE = /a{2}[/]/u;\nexport const hash = (bytes: string): string => bytes.trim();',
+    'export class A { static readonly n = 1; m() { return run(); } }\nexport type T = { a: 1 };\nexport * from "./x.ts";',
+    'export const later = async () => {\n  await work();\n};\nconst text = `line\n$' + '{"a"}`;',
+  ]) assert.equal(topLevelSideEffectFree(source), true, source);
+  for (const source of [
+    'export const x = 1;\nthrow new Error("load");', 'import "./polyfill.ts";', "export const x = make();", "main();",
+    "export class A { static { run(); } }", "export const m = new Map();", "const t = `$" + "{make()}`;", "(async () => { await go(); })();",
+  ]) assert.equal(topLevelSideEffectFree(source), false, source);
+});
+
+void test("every test that fails at runtime after a change is selected: barrel loads, inline type loads, handed-on namespaces", () => {
+  const files: Record<string, string> = {
+    "src/changed.ts": 'export interface Config { a: number }\nexport const changed = 1;\nthrow new Error("changed fails to load");',
+    "src/other.ts": "export const other = 1;",
+    "src/barrel.ts": 'export { changed } from "./changed.ts";\nexport { other } from "./other.ts";',
+    "test/barrel-other.test.ts": 'import { other } from "../src/barrel.ts";\nif (other !== 1) throw new Error("other");',
+    "src/consumer.ts": 'import { type Config } from "./changed.ts";\nexport const consume = (config?: Config): number => config?.a ?? 1;',
+    "test/consumer.test.ts": 'import { consume } from "../src/consumer.ts";\nconsume();',
+    "src/run.ts": 'export function run(): void {\n  throw new Error("run fails");\n}',
+    "src/hub.ts": 'export { run } from "./run.ts";\nexport { other } from "./other.ts";',
+    "src/apply.ts": "export const apply = (namespace: { run(): void }): void => namespace.run();",
+    "src/binder.ts": 'import * as hub from "./hub.ts";\nimport { apply } from "./apply.ts";\nexport const bind = (): void => apply(hub);',
+    "src/middle.ts": 'import { bind } from "./binder.ts";\nexport const middle = (): void => bind();',
+    "test/middle.test.ts": 'import { middle } from "../src/middle.ts";\nmiddle();',
+    "test/hub-other.test.ts": 'import { other } from "../src/hub.ts";\nif (other !== 1) throw new Error("other");',
+  };
+  const root = mkdtempSync(path.join(tmpdir(), "affected-589-"));
+  try {
+    writeFileSync(path.join(root, "package.json"), '{ "type": "module" }');
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      writeFileSync(path.join(root, file), text);
+    }
+    const tests = Object.keys(files).filter((file) => file.endsWith(".test.ts"));
+    const failing = tests.filter((file) => spawnSync(process.execPath, [path.join(root, file)], { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "" } }).status !== 0);
+    assert.deepEqual(failing, ["test/barrel-other.test.ts", "test/consumer.test.ts", "test/middle.test.ts"]);
+    const selected = new Set([...select(["src/changed.ts"], files).tests, ...select(["src/run.ts"], files).tests]);
+    for (const file of failing) assert.ok(selected.has(file), `${file} fails but is not selected`);
+    assert.ok(!selected.has("test/hub-other.test.ts"), "importers of a barrel's other names stay out when loading the change runs nothing");
+    const declarations = { ...files, "src/changed.ts": "export interface Config { a: number }\nexport const changed = 2;" };
+    assert.deepEqual(select(["src/changed.ts"], declarations).tests, ["test/consumer.test.ts"], "a side-effect-free change reaches only what loads it directly or uses its names");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 void test("a changed hub itself reaches every importer", () => {

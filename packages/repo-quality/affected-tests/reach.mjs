@@ -5,13 +5,20 @@ export class Impact {
     state = new Map();
     pending = [];
     dependents;
-    importers;
     select;
-    /** `dependents`: module path -> runtime edges into it; `importers`: module path -> files that load it. */
-    constructor(dependents, importers, select) {
+    /** `dependents`: module path -> runtime edges into it. */
+    constructor(dependents, select) {
         this.dependents = dependents;
-        this.importers = importers;
         this.select = select;
+    }
+    /** Loading `file` runs changed code (its load can throw or act): reach every module that loads it, to the end. */
+    reachEvaluation(file, edge, origin) {
+        const reach = this.entry(file, origin);
+        if (reach.evaluates)
+            return;
+        reach.evaluates = true;
+        this.reachWhole(file, edge, origin);
+        this.pending.push(file);
     }
     reachWhole(file, edge, origin) {
         const reach = this.entry(file, origin);
@@ -39,28 +46,20 @@ export class Impact {
             .toSorted(([left], [right]) => compareStrings(left, right));
     }
     follow(importer, edge, file, reach) {
-        if (edge.kind === "reexport-all") {
+        if (reach.evaluates) {
+            this.reachEvaluation(importer, "import", reach.origin);
+        }
+        else if (edge.kind === "reexport-all") {
             this.reachNames(importer, [...reach.names].filter((name) => name !== "default"), reach.whole || reach.allButDefault, reach.origin);
         }
         else if (edge.kind === "reexport") {
             const names = edge.names.filter(([, there]) => there === "*" || this.has(file, there)).map(([here]) => here);
             this.reachNames(importer, names, false, reach.origin);
         }
-        else if (edge.names === "*" && !reach.whole) {
-            this.reachPossibly(importer, reach.origin);
-        }
         else if (edge.names === "*" || (edge.names.length === 0 ? reach.whole : edge.names.some((name) => this.has(file, name)))) {
-            // A bare `import "./x"` runs only x's own code.
+            // A namespace handed on as a whole may call any name in it; a bare `import "./x"` runs only x's own code.
             this.reachWhole(importer, "import", reach.origin);
         }
-    }
-    /** A namespace handed on (passed to a function, spread) may or may not reach a used name: one step, no closure. */
-    reachPossibly(file, origin) {
-        if (this.state.get(file)?.whole === true)
-            return;
-        this.select(file, "import", origin);
-        for (const importer of this.importers.get(file) ?? [])
-            this.select(importer, "import", `${file} (via ${origin})`);
     }
     reachNames(file, names, allButDefault, origin) {
         if (names.length === 0 && !allButDefault)
@@ -83,7 +82,7 @@ export class Impact {
         const found = this.state.get(file);
         if (found)
             return found;
-        const reach = { whole: false, allButDefault: false, names: new Set(), origin };
+        const reach = { whole: false, allButDefault: false, names: new Set(), evaluates: false, origin };
         this.state.set(file, reach);
         return reach;
     }

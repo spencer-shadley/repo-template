@@ -2,9 +2,10 @@
  * Runtime reach through bindings for the affected-test selector (repo-template#589). Pure: no file system, no git.
  *
  * A changed file is reached whole, and so is every module that loads a module reached whole, or imports a name a
- * change reaches. A module that only re-exports (a barrel) is reached in part: just the names it hands on, so
- * importers of its other names stay unreached. A module that hands on the whole namespace of a module reached only
- * in part may or may not use a reached name; it and its direct importers are selected and followed no further.
+ * change reaches, or hands on a namespace holding one (a namespace passed on can call anything in it). A module that
+ * only re-exports (a barrel) is reached in part: just the names it hands on, so importers of its other names stay
+ * unreached. That is sound only while loading the change runs nothing: a change whose module (or anything it loads)
+ * does work at load is reached by evaluation, which follows every runtime load, re-exports included, to the end.
  */
 import type { ModuleEdge } from "./imports.ts";
 
@@ -25,6 +26,8 @@ interface Reach {
   /** Every export but `default`: `export * from` a module reached whole. */
   allButDefault: boolean;
   names: Set<string>;
+  /** Loading it runs changed code: every module that loads it is reached the same way. */
+  evaluates: boolean;
   /** The changed path the reach came from. */
   readonly origin: string;
 }
@@ -35,14 +38,21 @@ export class Impact {
   private readonly state = new Map<string, Reach>();
   private readonly pending: string[] = [];
   private readonly dependents: ReadonlyMap<string, readonly Dependent[]>;
-  private readonly importers: ReadonlyMap<string, ReadonlySet<string>>;
   private readonly select: Select;
 
-  /** `dependents`: module path -> runtime edges into it; `importers`: module path -> files that load it. */
-  constructor(dependents: ReadonlyMap<string, readonly Dependent[]>, importers: ReadonlyMap<string, ReadonlySet<string>>, select: Select) {
+  /** `dependents`: module path -> runtime edges into it. */
+  constructor(dependents: ReadonlyMap<string, readonly Dependent[]>, select: Select) {
     this.dependents = dependents;
-    this.importers = importers;
     this.select = select;
+  }
+
+  /** Loading `file` runs changed code (its load can throw or act): reach every module that loads it, to the end. */
+  reachEvaluation(file: string, edge: ReachEdge, origin: string): void {
+    const reach = this.entry(file, origin);
+    if (reach.evaluates) return;
+    reach.evaluates = true;
+    this.reachWhole(file, edge, origin);
+    this.pending.push(file);
   }
 
   reachWhole(file: string, edge: ReachEdge, origin: string): void {
@@ -71,24 +81,17 @@ export class Impact {
   }
 
   private follow(importer: string, edge: ModuleEdge, file: string, reach: Reach): void {
-    if (edge.kind === "reexport-all") {
+    if (reach.evaluates) {
+      this.reachEvaluation(importer, "import", reach.origin);
+    } else if (edge.kind === "reexport-all") {
       this.reachNames(importer, [...reach.names].filter((name) => name !== "default"), reach.whole || reach.allButDefault, reach.origin);
     } else if (edge.kind === "reexport") {
       const names = edge.names.filter(([, there]) => there === "*" || this.has(file, there)).map(([here]) => here);
       this.reachNames(importer, names, false, reach.origin);
-    } else if (edge.names === "*" && !reach.whole) {
-      this.reachPossibly(importer, reach.origin);
     } else if (edge.names === "*" || (edge.names.length === 0 ? reach.whole : edge.names.some((name) => this.has(file, name)))) {
-      // A bare `import "./x"` runs only x's own code.
+      // A namespace handed on as a whole may call any name in it; a bare `import "./x"` runs only x's own code.
       this.reachWhole(importer, "import", reach.origin);
     }
-  }
-
-  /** A namespace handed on (passed to a function, spread) may or may not reach a used name: one step, no closure. */
-  private reachPossibly(file: string, origin: string): void {
-    if (this.state.get(file)?.whole === true) return;
-    this.select(file, "import", origin);
-    for (const importer of this.importers.get(file) ?? []) this.select(importer, "import", `${file} (via ${origin})`);
   }
 
   private reachNames(file: string, names: readonly string[], allButDefault: boolean, origin: string): void {
@@ -110,7 +113,7 @@ export class Impact {
   private entry(file: string, origin: string): Reach {
     const found = this.state.get(file);
     if (found) return found;
-    const reach: Reach = { whole: false, allButDefault: false, names: new Set(), origin };
+    const reach: Reach = { whole: false, allButDefault: false, names: new Set(), evaluates: false, origin };
     this.state.set(file, reach);
     return reach;
   }
