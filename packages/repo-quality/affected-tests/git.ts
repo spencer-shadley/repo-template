@@ -71,6 +71,12 @@ export function workingTreeFiles(repoRoot: string): string[] {
  * Root package.json script text that differs from the merge base. Empty when package.json did not change or either
  * side is unreadable: treating every script as changed would select every test any script names.
  */
+/** Reads a file at the merge base with `baseRef`: undefined when the file does not exist there. */
+export function baseFileReader(repoRoot: string, baseRef: string): (file: string) => string | undefined {
+  const mergeBase = git(repoRoot, ["merge-base", baseRef, "HEAD"])?.trim() ?? baseRef;
+  return (file) => git(repoRoot, ["show", `${mergeBase}:${file}`]) ?? undefined;
+}
+
 export function collectChangedScripts(repoRoot: string, baseRef: string, changedPaths: readonly string[]): string[] {
   if (!changedPaths.includes("package.json")) return [];
   const mergeBase = git(repoRoot, ["merge-base", baseRef, "HEAD"])?.trim() ?? baseRef;

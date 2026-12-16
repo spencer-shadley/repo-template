@@ -8,7 +8,7 @@
  * `fleet-test-affected --files <file>`. The selector is pure; `./affected-tests/select` exposes it alone.
  */
 export * from "./select.mjs";
-export { parseImportSpecifiers, resolveImportCandidates } from "./imports.mjs";
+export { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.mjs";
 export { DEFAULT_FILE_TIMEOUT_SECONDS, FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, parseRunMap, toRunPath, UsageError } from "./args.mjs";
 export { collectChangedPaths, defaultBaseRef, parsePorcelainZ, workingTreeFiles } from "./git.mjs";
 export { expandUniverse, main, planAffectedRun, runTestFiles } from "./run.mjs";
