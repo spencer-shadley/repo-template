@@ -6,6 +6,9 @@ one entry per user-visible or structural change.
 
 ## [Unreleased]
 
+### Fixed
+- **Bound `@spencer-shadley/repo-quality/affected-tests` selection to real runtime dependents (repo-template#589):** a one-module change in cli-wrappers (#5203, `src/lib/retained-bootstrap-runtime.ts`) selected 874 of 1056 tests, because the selector followed every import through the `src/owned-command.ts` re-export hub and matched loose path text. The selector now follows bindings. Type-only syntax is no edge (`import type`, `export type`, `typeof import()`, a type-position `import("x").T`, all-`type` specifier lists). A module that only re-exports passes on just the names it re-exports, so importers of a barrel's other names stay out. A namespace binding read only as `ns.member` names those members. A namespace handed on as a whole from a module reached only in part selects its importer and that importer's direct importers, no further. Every direct runtime importer of a changed file is still selected, and named-import chains are still followed to the end. Path references must agree with the file's directories, and resolve from the test's own directory upward first: `/fixture/x/src/health/owned-command.ts` and `join(root, "src", "health", "owned-command.ts")` no longer name `src/owned-command.ts`, and `src/index.ts` in one package no longer names another package's. A `join()` names the directory its quoted arguments spell, not a parent such as `src/lib`. The same cli-wrappers change now selects 19 tests. The new `parseModuleEdges` export is additive, and the reach logic lives in the new `affected-tests/reach.ts`. Spencer: "then fix it". PATCH (selection precision; consumers pick it up when they refresh their repo-quality pin).
+
 ## [4.0.0] - 2026-12-14
 
 Gmail Markdown is the canary. It has the smallest verify surface among the leaf repos inspected

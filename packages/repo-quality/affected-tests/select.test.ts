@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseModuleEdges } from "./imports.ts";
 import { changedScriptText, selectAffectedTests, type UpstreamInput } from "./select.ts";
 
 function select(changedPaths: string[], contents: Record<string, string>, changedScripts: string[] = [], upstream?: UpstreamInput) {
@@ -258,4 +259,139 @@ void test("a change the runner preload loads selects every test and selfcheck; o
   assert.deepEqual(preload.selfchecks, ["src/none.selfcheck.ts"]);
   assert.equal(preload.reasons["src/none.selfcheck.ts"]?.edge, "runner");
   assert.deepEqual(select(["node_modules/runner/lint.ts"], contents, [], upstream()).tests, []);
+});
+
+// repo-template#589: type-only syntax, barrels, escaped namespaces and loose path matches no longer drag in unrelated tests.
+
+void test("type-only imports and re-exports load nothing; a mixed import keeps its value names", () => {
+  assert.deepEqual(parseModuleEdges([
+    'import type { A } from "./a.ts";',
+    'import type B from "./b.ts";',
+    'import { type C } from "./c.ts";',
+    'export type { D } from "./d.ts";',
+    'export { type E } from "./e.ts";',
+    'export type * from "./f.ts";',
+    'type G = typeof import("./g.ts");',
+    'let h: import("./h.ts").H;',
+    'import type I = require("./i.ts");',
+  ].join("\n")), []);
+  assert.deepEqual(parseModuleEdges('import { type A, b } from "./a.ts";\nimport D, { type E } from "./d.ts";'), [
+    { kind: "load", specifier: "./a.ts", names: ["b"] },
+    { kind: "load", specifier: "./d.ts", names: ["default"] },
+  ]);
+  assert.deepEqual(parseModuleEdges('const m = await import("./m.ts");\nuse(m);\nimport("./n.ts").then(run);\nrequire("./r.cjs");'), [
+    { kind: "load", specifier: "./r.cjs", names: "*" },
+    { kind: "load", specifier: "./m.ts", names: "*" },
+    { kind: "load", specifier: "./n.ts", names: "*" },
+  ]);
+});
+
+void test("a namespace binding read only through members names those members; any other use takes every name", () => {
+  assert.deepEqual(parseModuleEdges([
+    'import * as owner from "./owner.ts";',
+    "// owner is described in prose here, and a URL https://github.com/owner/repo is not a use",
+    'owner.run(); owner?.settle(); Reflect.get(owner, "classify"); if ("probe" in owner) owner.probe();',
+  ].join("\n")), [{ kind: "load", specifier: "./owner.ts", names: ["classify", "probe", "run", "settle"] }]);
+  assert.deepEqual(parseModuleEdges('import * as owner from "./owner.ts";\nbind(owner);'), [{ kind: "load", specifier: "./owner.ts", names: "*" }]);
+  assert.deepEqual(parseModuleEdges('const { a, b: c } = await import("./x.ts");'), [{ kind: "load", specifier: "./x.ts", names: ["a", "b"] }]);
+  assert.deepEqual(parseModuleEdges('import { a, // see {x}\n b } from "./x.ts";'), [{ kind: "load", specifier: "./x.ts", names: "*" }], "an unreadable clause still loads");
+});
+
+void test("a type-only edge reaches nothing past it; every runtime form of a direct import selects", () => {
+  const selection = select(["src/changed.ts"], {
+    "src/changed.ts": "export type T = 1; export const value = 1;",
+    "src/types.ts": 'export type { T } from "./changed.ts";\nexport const own = 1;',
+    "src/types.test.ts": 'import { own } from "./types.ts";',
+    "src/type-user.ts": 'import type { T } from "./changed.ts";\nexport const typed: T | 0 = 0;',
+    "src/type-user.test.ts": 'import { typed } from "./type-user.ts";',
+    "src/typeof-user.ts": 'export type M = typeof import("./changed.ts");\nexport const plain = 1;',
+    "src/typeof-user.test.ts": 'import { plain } from "./typeof-user.ts";',
+    "src/named.test.ts": 'import { value } from "./changed.ts";',
+    "src/unused-name.test.ts": 'import { other } from "./changed.ts";',
+    "src/bare.test.ts": 'import "./changed.ts";',
+    "src/required.test.ts": 'const m = require("./changed.ts");',
+    "src/dynamic.test.ts": 'const m = await import("./changed.ts");',
+    "src/namespace.test.ts": 'import * as m from "./changed.ts";',
+    "src/type-import.test.ts": 'import type { T } from "./changed.ts";',
+  });
+  assert.deepEqual(selection.tests, [
+    "src/bare.test.ts", "src/dynamic.test.ts", "src/named.test.ts", "src/namespace.test.ts", "src/required.test.ts", "src/type-import.test.ts",
+    "src/unused-name.test.ts",
+  ]);
+  assert.equal(selection.reasons["src/named.test.ts"]?.edge, "import");
+  assert.deepEqual(selection.reasons["src/type-import.test.ts"], { edge: "reference", from: "src/changed.ts" }, "a test that names the file in any text is still referenced");
+});
+
+/** A cli-wrappers#5203-shaped graph: a changed module re-exported by a hub that dozens of modules import for other names. */
+function hubFixture(): Record<string, string> {
+  const contents: Record<string, string> = {
+    "src/lib/retained.ts": "export function retained() {}\nexport function required() {}",
+    "src/lib/spawn.ts": "export function run() {}",
+    "src/hub.ts": 'export { retained, required } from "./lib/retained.ts";\nexport { run } from "./lib/spawn.ts";',
+    "src/index.ts": 'export * from "./hub.ts";\nexport { other } from "./lib/other.ts";',
+    "src/lib/other.ts": "export const other = 1;",
+    "test/retained.test.ts": 'import { retained } from "../src/lib/retained.ts";',
+    "src/caller.ts": 'import { retained } from "./hub.ts";\nexport const call = () => retained();',
+    "src/caller-user.ts": 'import { call } from "./caller.ts";\nexport const use = call;',
+    "test/caller-user.test.ts": 'import { use } from "../src/caller-user.ts";',
+    "test/index-retained.test.ts": 'import { required } from "../src/index.ts";',
+    "test/index-other.test.ts": 'import { other, run } from "../src/index.ts";',
+    "test/members.test.ts": 'import * as hub from "../src/hub.ts";\nhub.retained();',
+    "src/binder.ts": 'import * as hub from "./hub.ts";\nexport const port = bind(hub);',
+    "src/binder-user.ts": 'import { port } from "./binder.ts";\nexport const deeper = port;',
+    "test/binder-user.test.ts": 'import { deeper } from "../src/binder-user.ts";',
+    "test/binder.test.ts": 'import { port } from "../src/binder.ts";',
+  };
+  for (let index = 0; index < 40; index += 1) {
+    contents[`src/commands/command-${String(index)}.ts`] = 'import { run } from "../hub.ts";\nimport * as hub from "../hub.ts";\nexport const go = () => { run(); hub.run(); };';
+    contents[`test/commands/command-${String(index)}.test.ts`] = `import { go } from "../../src/commands/command-${String(index)}.ts";`;
+  }
+  return contents;
+}
+
+void test("a hub that re-exports the changed module selects only importers of the names it hands on", () => {
+  const selection = select(["src/lib/retained.ts"], hubFixture());
+  assert.deepEqual(selection.tests, [
+    "test/binder.test.ts", "test/caller-user.test.ts", "test/index-retained.test.ts", "test/members.test.ts", "test/retained.test.ts",
+  ]);
+  assert.deepEqual(selection.reasons["test/caller-user.test.ts"], { edge: "import", from: "src/lib/retained.ts" }, "a real caller chain is followed to the end");
+  assert.deepEqual(selection.reasons["test/binder.test.ts"], { edge: "import", from: "src/binder.ts (via src/lib/retained.ts)" }, "a handed-on namespace selects one step further, no more");
+  const spawn = select(["src/lib/spawn.ts"], hubFixture());
+  assert.equal(spawn.tests.filter((file) => file.startsWith("test/commands/")).length, 40, "the names the commands use still select every one of them");
+  assert.ok(spawn.tests.includes("test/index-other.test.ts"));
+  assert.ok(!spawn.tests.includes("test/retained.test.ts"));
+});
+
+void test("a changed hub itself reaches every importer", () => {
+  const selection = select(["src/hub.ts"], hubFixture());
+  assert.ok(selection.tests.includes("test/binder-user.test.ts"));
+  assert.equal(selection.tests.filter((file) => file.startsWith("test/commands/")).length, 40);
+});
+
+void test("a written path names the file it resolves to, not every file sharing its basename or suffix", () => {
+  const contents: Record<string, string> = {
+    "src/owned-command.ts": "",
+    "src/health/probe.ts": "",
+    "packages/a/src/index.ts": "",
+    "packages/b/src/index.ts": "",
+    "test/fixture-path.test.ts": 'const modulePath = "/fixture/fhr/src/health/owned-command.ts";',
+    "test/joined-elsewhere.test.ts": 'const p = path.join(installRoot, "src", "health", "owned-command.ts");',
+    "test/joined-here.test.ts": 'spawnSync(process.execPath, [path.join(root, "src", "owned-command.ts")]);',
+    "test/partial.test.ts": 'read(path.join(srcDir, "owned-command.ts"));',
+    "packages/a/test/entry.test.ts": 'spawnSync("node", ["src/index.ts"]);',
+  };
+  assert.deepEqual(select(["src/owned-command.ts"], contents).tests, ["test/joined-here.test.ts", "test/partial.test.ts"]);
+  assert.deepEqual(select(["packages/a/src/index.ts"], contents).tests, ["packages/a/test/entry.test.ts"]);
+  assert.deepEqual(select(["packages/b/src/index.ts"], contents).tests, [], "a sibling package's src/index.ts is not named");
+});
+
+void test("a join names the directory its quoted arguments spell, not a parent of it", () => {
+  const contents: Record<string, string> = {
+    "src/lib/other.ts": "",
+    "src/lib/gh-shim/run.ts": "",
+    "test/gh-shim.test.ts": 'const dir = path.join(root, "src", "lib", "gh-shim");',
+    "test/all-lib.test.ts": 'const dir = path.join(root, "src", "lib");',
+  };
+  assert.deepEqual(select(["src/lib/other.ts"], contents).tests, ["test/all-lib.test.ts"]);
+  assert.deepEqual(select(["src/lib/gh-shim/run.ts"], contents).tests, ["test/all-lib.test.ts", "test/gh-shim.test.ts"]);
 });

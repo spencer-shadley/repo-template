@@ -401,6 +401,8 @@
   "packages/repo-quality/affected-tests/imports.mjs": "self",
   "packages/repo-quality/affected-tests/index.ts": "self",
   "packages/repo-quality/affected-tests/index.mjs": "self",
+  "packages/repo-quality/affected-tests/reach.ts": "self",
+  "packages/repo-quality/affected-tests/reach.mjs": "self",
   "packages/repo-quality/affected-tests/run.ts": "self",
   "packages/repo-quality/affected-tests/run.mjs": "self",
   "packages/repo-quality/affected-tests/select.ts": "self",

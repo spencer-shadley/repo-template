@@ -6,7 +6,8 @@
  * `fleet-test-affected --files <file>`. The selector is pure; `./affected-tests/select` exposes it alone.
  */
 export * from "./select.ts";
-export { parseImportSpecifiers, resolveImportCandidates } from "./imports.ts";
+export { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.ts";
+export type { ModuleEdge } from "./imports.ts";
 export { DEFAULT_FILE_TIMEOUT_SECONDS, FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, parseRunMap, toRunPath, UsageError } from "./args.ts";
 export type { AffectedRunOptions, RunMap } from "./args.ts";
 export { collectChangedPaths, defaultBaseRef, parsePorcelainZ, workingTreeFiles } from "./git.ts";

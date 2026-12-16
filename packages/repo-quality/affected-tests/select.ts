@@ -8,14 +8,21 @@
  * A test file (`*.test.*`) or selfcheck (`*.selfcheck.*`) is affected when any of these edges
  * reaches it from a changed path:
  * - changed: the test or selfcheck itself changed;
- * - import: it imports the changed file, directly or through any chain of relative imports;
- * - reference: it names a changed or importing file in source text (spawned scripts, fixture or
- *   contract reads). A basename shared by more than one tracked file only matches with its
- *   parent directory (`skill-x/SKILL.md`), so `SKILL.md` alone selects nothing;
+ * - import: it loads the changed file at runtime, directly or through a chain of relative imports. Type-only
+ *   syntax is no edge (imports.ts). Past the changed file the chain follows bindings (repo-template#589): a module
+ *   that imports a name the change reaches is reached as a whole, while a module that only re-exports (a barrel
+ *   such as `export { a } from "./changed.ts"`) passes on just the names it re-exports, so importers of its other
+ *   names stay out. Every direct importer of a changed file is reached;
+ * - reference: it names a changed file, or a file reached as a whole, in source text (spawned scripts, fixture or
+ *   contract reads). A written path names the tracked file it resolves to from the test's directory or any
+ *   directory above it; one that resolves nowhere names a file whose path ends with it (or, when longer, ends
+ *   with that file's whole path). A bare basename shared by more than one tracked file names only a top-level
+ *   file, so `SKILL.md` alone selects nothing under `skills/`;
  * - fixture: the changed file sits under a `fixtures/` directory beside the test;
  * - script: a changed package.json script names the test or selfcheck (the only edge
  *   package.json has; tests name `package.json` as a generic fixture far too often to reference it);
- * - directory: its source names a tracked directory (two or more segments) that holds the changed file;
+ * - directory: its source names a tracked directory (two or more segments) that holds the changed file. A
+ *   `join()` names the directory its quoted arguments spell, never a parent of it;
  * - literal: a code file names the changed code file as a quoted path (a dynamic `import(modulePath)` or a
  *   spawned-script constant); selects that file and its direct importers, not their whole closure;
  * - package: an upstream internal package changed (a `node_modules/<package>/...` path or `--package`),
@@ -27,7 +34,8 @@
  *   is counted only where no static edge fired.
  */
 import path from "node:path";
-import { parseImportSpecifiers, resolveImportCandidates } from "./imports.ts";
+import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.ts";
+import { Impact, type Dependent } from "./reach.ts";
 
 export type AffectedEdge = "changed" | "import" | "reference" | "fixture" | "script" | "directory" | "literal" | "package" | "runner" | "trace";
 
@@ -104,24 +112,35 @@ function addTo(map: Map<string, Set<string>>, key: string, value: string): void 
   map.set(key, set);
 }
 
-/** `a/b/c.ts` → `b/c.ts`; a top-level file keys on its basename. */
-function parentKey(file: string): string {
-  const parts = file.split("/");
-  return parts.slice(-2).join("/");
+function pushTo<T>(map: Map<string, T[]>, key: string, value: T): void {
+  const list = map.get(key) ?? [];
+  list.push(value);
+  map.set(key, list);
+}
+
+/** A path a runnable's source text names. */
+interface PathToken {
+  readonly runnable: string;
+  /** As written (normalized): may start with `./` or `../`. */
+  readonly written: string;
+  /** Without leading `./`, `../` or `/`. */
+  readonly path: string;
 }
 
 interface Graph {
+  /** Code file path → code files that load it at runtime, in any form. */
   importers: Map<string, Set<string>>;
+  /** Code file path → the runtime edges that resolve to it. */
+  dependents: Map<string, Dependent[]>;
   /** Code file path → code files that name it as a quoted path (outside comments). */
   literalNamers: Map<string, Set<string>>;
   /** Tracked directory → runnable files whose text names it. */
   directoryNamers: Map<string, Set<string>>;
   /** Bare specifier → files that value-import it. */
   bareImporters: Map<string, Set<string>>;
-  /** Reference key (basename, or parent/basename) → runnable files whose text names it. */
-  references: Map<string, Set<string>>;
-  /** Bare basename tokens (no directory) → runnable files; a shared top-level name matches only these. */
-  bareReferences: Map<string, Set<string>>;
+  /** Basename → paths runnable files name with that basename. */
+  pathTokens: Map<string, PathToken[]>;
+  tracked: Set<string>;
   basenameCounts: Map<string, number>;
 }
 
@@ -139,16 +158,109 @@ function literalCandidates(file: string, literal: string): string[] {
   return literal.startsWith(".") ? [local] : [literal, local];
 }
 
+interface QuotedRun {
+  /** The run's quoted arguments joined with `/`. */
+  readonly path: string;
+  /** Source offsets the run's arguments span. */
+  readonly start: number;
+  readonly end: number;
+  /** Whether the run ends the argument list. */
+  readonly last: boolean;
+}
+
+/** Runs of adjacent quoted arguments in each `join(...)`/`resolve(...)` call; a variable argument ends a run. */
+function joinRuns(text: string): QuotedRun[] {
+  const runs: QuotedRun[] = [];
+  for (const match of text.matchAll(JOIN_CALL)) {
+    let offset = match.index + match[0].indexOf("(") + 1;
+    const raws = (match[1] as string).split(",");
+    // A trailing comma leaves an empty last argument.
+    if (raws.length > 1 && raws.at(-1)?.trim() === "") raws.pop();
+    const args = raws.map((raw) => {
+      const start = offset;
+      offset += raw.length + 1;
+      return { value: /^\s*["']([\w@.\-/]+)["']\s*$/.exec(raw)?.[1], start, end: start + raw.length };
+    });
+    let run: { value?: string | undefined; start: number; end: number }[] = [];
+    const close = (last: boolean): void => {
+      const first = run[0];
+      const final = run.at(-1);
+      if (first && final) runs.push({ path: run.map((arg) => arg.value).join("/"), start: first.start, end: final.end, last });
+      run = [];
+    };
+    for (const arg of args) {
+      if (arg.value === undefined) close(false);
+      else run.push(arg);
+    }
+    close(true);
+  }
+  return runs;
+}
+
+/**
+ * Directories a source names: a quoted path, or the path a `join()` run spells. Leading segments may drop (a `..`, or
+ * a base a variable already covers); trailing ones never do, so `join(root, "src", "lib", "gh-shim")` names
+ * `src/lib/gh-shim`, not `src/lib` (repo-template#589).
+ */
 function directoryLiterals(code: string): Set<string> {
   const found = new Set<string>();
   for (const match of code.matchAll(DIRECTORY_LITERAL)) found.add(match[1] as string);
-  for (const match of code.matchAll(JOIN_CALL)) {
-    const segments = [...(match[1] as string).matchAll(/["']([\w@.\-/]+)["']/g)].map((part) => part[1] as string);
-    for (let start = 0; start < segments.length; start += 1) {
-      for (let end = start + 2; end <= segments.length; end += 1) found.add(segments.slice(start, end).join("/"));
-    }
+  for (const run of joinRuns(code)) {
+    const segments = run.path.split("/").filter(Boolean);
+    for (let start = 0; start + 2 <= segments.length; start += 1) found.add(segments.slice(start).join("/"));
   }
   return found;
+}
+
+/**
+ * Paths a runnable's source names. A `join()` whose trailing quoted arguments spell a file path names that whole
+ * path, so `join(root, "src", "health", "x.ts")` names `src/health/x.ts`, not any `x.ts`.
+ */
+function pathTokensOf(runnable: string, source: string): PathToken[] {
+  const written: string[] = [];
+  const spans: QuotedRun[] = [];
+  for (const run of joinRuns(source)) {
+    if (!run.last || !run.path.includes("/")) continue;
+    const whole = new RegExp(PATH_TOKEN.source).exec(run.path);
+    if (whole?.index !== 0 || whole[0].length !== run.path.length) continue;
+    written.push(run.path);
+    spans.push(run);
+  }
+  for (const match of source.matchAll(PATH_TOKEN)) {
+    if (spans.every((span) => match.index < span.start || match.index >= span.end)) written.push(match[0]);
+  }
+  return written.map((token) => {
+    const normalized = normalizeRepoPath(token);
+    return { runnable, written: normalized, path: normalized.replace(/^(?:\.{0,2}\/)+/, "") };
+  });
+}
+
+/** Tracked paths a token may mean: relative to the runnable when written so, else under its directory or any above. */
+function tokenCandidates(token: PathToken): string[] {
+  const candidates: string[] = [];
+  const dir = path.posix.dirname(token.runnable);
+  if (token.written.startsWith(".")) {
+    const local = path.posix.normalize(path.posix.join(dir, token.written));
+    if (!local.startsWith("../")) candidates.push(local);
+  }
+  for (let ancestor = dir; ; ancestor = path.posix.dirname(ancestor)) {
+    candidates.push(ancestor === "." ? token.path : `${ancestor}/${token.path}`);
+    if (ancestor === "." || ancestor === "/") break;
+  }
+  return candidates;
+}
+
+/** Whether `token` names `file`, whose basename it ends with. */
+function tokenNames(graph: Graph, token: PathToken, file: string): boolean {
+  const candidates = tokenCandidates(token);
+  if (candidates.includes(file)) return true;
+  // A path that resolves to another tracked file means that file.
+  if (candidates.some((candidate) => graph.tracked.has(candidate))) return false;
+  const tokenParts = token.path.split("/");
+  const fileParts = file.split("/");
+  if (tokenParts.length === 1) return (graph.basenameCounts.get(token.path) ?? 0) <= 1 || fileParts.length === 1;
+  if (tokenParts.length <= fileParts.length) return fileParts.slice(-tokenParts.length).join("/") === token.path;
+  return fileParts.length > 1 && tokenParts.slice(-fileParts.length).join("/") === file;
 }
 
 function buildGraph(files: readonly string[], readFile: (file: string) => string): Graph {
@@ -162,8 +274,8 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
     const parts = file.split("/");
     for (let end = 2; end < parts.length; end += 1) directories.add(parts.slice(0, end).join("/"));
   }
-  const references = new Map<string, Set<string>>();
-  const bareReferences = new Map<string, Set<string>>();
+  const dependents = new Map<string, Dependent[]>();
+  const pathTokens = new Map<string, PathToken[]>();
   const basenameCounts = new Map<string, number>();
   for (const file of files) {
     const base = path.posix.basename(file);
@@ -177,8 +289,11 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
     } catch {
       continue;
     }
-    for (const specifier of parseImportSpecifiers(source)) {
-      for (const candidate of resolveImportCandidates(file, specifier)) addTo(importers, candidate, file);
+    for (const edge of parseModuleEdges(source)) {
+      for (const candidate of resolveImportCandidates(file, edge.specifier)) {
+        addTo(importers, candidate, file);
+        pushTo(dependents, candidate, { importer: file, edge });
+      }
     }
     for (const match of source.matchAll(VALUE_IMPORT)) addTo(bareImporters, match[1] as string, file);
     const code = pathValueText(source);
@@ -193,23 +308,18 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
         if (directories.has(candidate)) addTo(directoryNamers, candidate, file);
       }
     }
-    for (const match of source.matchAll(PATH_TOKEN)) {
-      // `../lib/x.ts` names `lib/x.ts`; `../x.ts` is as bare as `x.ts`.
-      const token = normalizeRepoPath(match[0]).replace(/^(?:\.\.\/)+/, "");
-      addTo(references, path.posix.basename(token), file);
-      if (token.includes("/")) addTo(references, parentKey(token), file);
-      else addTo(bareReferences, token, file);
-    }
+    for (const token of pathTokensOf(file, source)) pushTo(pathTokens, path.posix.basename(token.path), token);
   }
-  return { importers, literalNamers, directoryNamers, bareImporters, references, bareReferences, basenameCounts };
+  return { importers, dependents, literalNamers, directoryNamers, bareImporters, pathTokens, tracked, basenameCounts };
 }
 
-/** Runnable files whose text names `file`; a shared basename needs its parent directory too. */
+/** Runnable files whose text names `file` (see tokenNames). */
 function referencesTo(graph: Graph, file: string): Set<string> {
-  const base = path.posix.basename(file);
-  if ((graph.basenameCounts.get(base) ?? 0) <= 1) return graph.references.get(base) ?? new Set();
-  if (!file.includes("/")) return graph.bareReferences.get(base) ?? new Set();
-  return graph.references.get(parentKey(file)) ?? new Set();
+  const found = new Set<string>();
+  for (const token of graph.pathTokens.get(path.posix.basename(file)) ?? []) {
+    if (!found.has(token.runnable) && tokenNames(graph, token, file)) found.add(token.runnable);
+  }
+  return found;
 }
 
 /** Runnable files directly beside the `fixtures/` directory that holds `file`. */
@@ -390,34 +500,22 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
     if (runnableSet.has(file) && !reasons.has(file)) reasons.set(file, { edge, from });
   };
 
-  // Every changed file and its transitive importers: each one is a source the tests may exercise.
-  const reached = new Map<string, string>();
-  const pending: string[] = [];
+  // Every changed file and what it reaches through runtime imports: each one is a source the tests may exercise.
+  const impact = new Impact(graph.dependents, graph.importers, select);
   for (const file of changedPaths) {
-    reached.set(file, file);
-    pending.push(file);
-    select(file, "changed", file);
+    impact.reachWhole(file, "changed", file);
     for (const owner of fixtureOwners(file, runnable)) select(owner, "fixture", file);
   }
-  const reach = (file: string, edge: AffectedEdge, origin: string): void => {
-    if (reached.has(file)) return;
-    reached.set(file, origin);
-    pending.push(file);
-    select(file, edge, origin);
-  };
-  if (input.upstream) selectUpstream(input.upstream, input.readFile, graph, changedPaths, runnable, reach, select);
-  while (pending.length > 0) {
-    const file = pending.pop() as string;
-    const origin = reached.get(file) as string;
-    for (const importer of graph.importers.get(file) ?? []) reach(importer, "import", origin);
-  }
+  if (input.upstream) selectUpstream(input.upstream, input.readFile, graph, changedPaths, runnable, impact, select);
+  impact.settle();
   for (const file of changedPaths) {
     const parts = file.split("/");
     for (let end = 2; end < parts.length; end += 1) {
       for (const namer of graph.directoryNamers.get(parts.slice(0, end).join("/")) ?? []) select(namer, "directory", file);
     }
   }
-  for (const [file, origin] of [...reached].toSorted(([left], [right]) => compareStrings(left, right))) {
+  // A module reached only in part (a barrel) runs no changed code of its own: naming it runs or reads nothing changed.
+  for (const [file, origin] of impact.reached(true)) {
     // package.json is read by many tests as a generic fixture name; its changes select by script edge.
     if (file === "package.json") continue;
     for (const referrer of referencesTo(graph, file)) {
@@ -425,8 +523,8 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
       select(referrer, "reference", origin === file ? file : `${file} (via ${origin})`);
     }
   }
-  // A file that names a reached code file as a path runs it; select it and its direct importers only.
-  for (const [file, origin] of [...reached].toSorted(([left], [right]) => compareStrings(left, right))) {
+  // A file that names a reached code file as a path loads it (`import(modulePath)`); select it and its direct importers only.
+  for (const [file, origin] of impact.reached(false)) {
     for (const namer of graph.literalNamers.get(file) ?? []) {
       select(namer, "literal", origin);
       for (const importer of graph.importers.get(namer) ?? []) select(importer, "literal", `${namer} (via ${origin})`);
@@ -472,7 +570,7 @@ function selectUpstream(
   graph: Graph,
   changedPaths: readonly string[],
   runnable: readonly string[],
-  reach: (file: string, edge: AffectedEdge, origin: string) => void,
+  impact: Impact,
   select: (file: string, edge: AffectedEdge, from: string) => void,
 ): void {
   const upstreamGraph = new UpstreamGraph(upstream, readFile);
@@ -498,7 +596,7 @@ function selectUpstream(
   for (const [specifier, importers] of graph.bareImporters) {
     for (const [name, files] of expanded) {
       if (!isPackageSpecifier(specifier, name) || !upstreamGraph.reaches(specifier, name, files)) continue;
-      for (const importer of importers) reach(importer, "package", specifier);
+      for (const importer of importers) impact.reachWhole(importer, "package", specifier);
     }
   }
 }
