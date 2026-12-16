@@ -81,7 +81,7 @@ function namespaceUses(source, name, from, to) {
         used.add(match[1] ?? group(match, 2));
         keyedAt.add(match.index + (match[1] === undefined ? match[0].lastIndexOf(name) : match[0].indexOf(name, "Reflect.get(".length)));
     }
-    for (const match of source.matchAll(new RegExp(String.raw `(?<![\w$.])${escaped}(?![\w$])`, "g"))) {
+    for (const match of source.matchAll(new RegExp(String.raw `(?<![\w$])${escaped}(?![\w$])`, "g"))) {
         if ((match.index >= from && match.index < to) || keyedAt.has(match.index))
             continue;
         const after = source.slice(match.index + name.length, match.index + name.length + 120);

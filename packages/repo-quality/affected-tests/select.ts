@@ -37,7 +37,7 @@
  */
 import path from "node:path";
 import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.ts";
-import { reachChange } from "./change.ts";
+import { createEvaluationCheck, reachChange } from "./change.ts";
 import { Impact, type Dependent } from "./reach.ts";
 
 export type AffectedEdge = "changed" | "import" | "reference" | "fixture" | "script" | "directory" | "literal" | "package" | "runner" | "trace";
@@ -510,10 +510,15 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
   };
 
   // Every changed file and what it reaches through runtime imports: each one is a source the tests may exercise.
-  const impact = new Impact(graph.dependents, select);
-  const sideEffectFree = new Map<string, boolean>();
+  const sources = {
+    readFile: input.readFile,
+    readBaseFile: input.readBaseFile,
+    isCode: (file: string) => CODE_FILE.test(file) && !DECLARATION_FILE.test(file),
+  };
+  const sideEffectFree = createEvaluationCheck(sources);
+  const impact = new Impact(graph.dependents, select, sideEffectFree);
   for (const file of changedPaths) {
-    reachChange(file, graph, { readFile: input.readFile, readBaseFile: input.readBaseFile, isCode: (next) => CODE_FILE.test(next) && !DECLARATION_FILE.test(next) }, impact, sideEffectFree);
+    reachChange(file, graph.loads, sources, impact, sideEffectFree);
     for (const owner of fixtureOwners(file, runnable)) select(owner, "fixture", file);
   }
   if (input.upstream) selectUpstream(input.upstream, input.readFile, graph, changedPaths, runnable, impact, select);

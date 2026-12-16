@@ -446,6 +446,45 @@ void test("a barrel's other importers are selected when loading the change throw
   }
 });
 
+void test("name pruning retains runtime failures through evaluation, linking and namespace spread", () => {
+  const leaf = "src/leaf.ts";
+  const barrel = "src/barrel.ts";
+  const consumer = "test/unrelated-binding.test.ts";
+  const common = {
+    [leaf]: "export const x = 1;",
+    [barrel]: 'export { x } from "./leaf.ts";\nexport const ok = 1;',
+    [consumer]: 'import { ok } from "../src/barrel.ts";\nif (ok !== 1) throw new Error("ok changed");',
+  };
+  const emptyDependency = { ...common, "src/dependency.ts": "export const y = 1;" };
+  const activeImporter = {
+    ...common,
+    [barrel]: 'export { x } from "./active.ts";\nexport const ok = 1;',
+    "src/active.ts": 'import { x } from "./leaf.ts";\nif (!x) throw new Error("invalid x");\nexport { x };',
+  };
+  const indirectLink = {
+    ...common,
+    [barrel]: 'export { x } from "./middle.ts";\nexport const ok = 1;',
+    "src/middle.ts": 'export * from "./leaf.ts";',
+  };
+  const spread = {
+    ...common,
+    [consumer]: 'import * as ns from "../src/barrel.ts";\nif (({ ...ns }).x !== 1) throw new Error("spread x changed");',
+  };
+  const cases = [
+    { base: common, change: "export const x = 1n / 0n;" },
+    { base: emptyDependency, change: 'import { missing } from "./dependency.ts";\nexport const x = 1;' },
+    { base: activeImporter, change: "export const x = 0;" },
+    { base: indirectLink, change: "export const y = 1;" },
+    { base: spread, change: "export const x = 2;" },
+  ];
+  for (const { base, change } of cases) {
+    const head = { ...base, [leaf]: change };
+    assert.deepEqual(failingTests(base), [], change);
+    assert.deepEqual(failingTests(head), [consumer], change);
+    assert.ok(select([leaf], head, [], undefined, base).tests.includes(consumer), change);
+  }
+});
+
 void test("a changed hub itself reaches every importer", () => {
   const selection = select(["src/hub.ts"], hubFixture());
   assert.ok(selection.tests.includes("test/binder-user.test.ts"));

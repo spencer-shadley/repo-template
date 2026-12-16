@@ -39,11 +39,13 @@ export class Impact {
   private readonly pending: string[] = [];
   private readonly dependents: ReadonlyMap<string, readonly Dependent[]>;
   private readonly select: Select;
+  private readonly sideEffectFree: (file: string) => boolean;
 
   /** `dependents`: module path -> runtime edges into it. */
-  constructor(dependents: ReadonlyMap<string, readonly Dependent[]>, select: Select) {
+  constructor(dependents: ReadonlyMap<string, readonly Dependent[]>, select: Select, sideEffectFree: (file: string) => boolean) {
     this.dependents = dependents;
     this.select = select;
+    this.sideEffectFree = sideEffectFree;
   }
 
   /** Loading `file` runs changed code (its load can throw or act): reach every module that loads it, to the end. */
@@ -89,8 +91,9 @@ export class Impact {
       const names = edge.names.filter(([, there]) => there === "*" || this.has(file, there)).map(([here]) => here);
       this.reachNames(importer, names, false, reach.origin);
     } else if (edge.names === "*" || (edge.names.length === 0 ? reach.whole : edge.names.some((name) => this.has(file, name)))) {
-      // A namespace handed on as a whole may call any name in it; a bare `import "./x"` runs only x's own code.
-      this.reachWhole(importer, "import", reach.origin);
+      // An importer can use an affected binding during its own initialization.
+      if (edge.names.length === 0 || this.sideEffectFree(importer)) this.reachWhole(importer, "import", reach.origin);
+      else this.reachEvaluation(importer, "import", reach.origin);
     }
   }
 

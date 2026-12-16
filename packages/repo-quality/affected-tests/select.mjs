@@ -39,7 +39,7 @@
  */
 import path from "node:path";
 import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.mjs";
-import { reachChange } from "./change.mjs";
+import { createEvaluationCheck, reachChange } from "./change.mjs";
 import { Impact } from "./reach.mjs";
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SELFCHECK_FILE = /\.selfcheck\.[cm]?[jt]sx?$/;
@@ -456,10 +456,15 @@ export function selectAffectedTests(input) {
             reasons.set(file, { edge, from });
     };
     // Every changed file and what it reaches through runtime imports: each one is a source the tests may exercise.
-    const impact = new Impact(graph.dependents, select);
-    const sideEffectFree = new Map();
+    const sources = {
+        readFile: input.readFile,
+        readBaseFile: input.readBaseFile,
+        isCode: (file) => CODE_FILE.test(file) && !DECLARATION_FILE.test(file),
+    };
+    const sideEffectFree = createEvaluationCheck(sources);
+    const impact = new Impact(graph.dependents, select, sideEffectFree);
     for (const file of changedPaths) {
-        reachChange(file, graph, { readFile: input.readFile, readBaseFile: input.readBaseFile, isCode: (next) => CODE_FILE.test(next) && !DECLARATION_FILE.test(next) }, impact, sideEffectFree);
+        reachChange(file, graph.loads, sources, impact, sideEffectFree);
         for (const owner of fixtureOwners(file, runnable))
             select(owner, "fixture", file);
     }
