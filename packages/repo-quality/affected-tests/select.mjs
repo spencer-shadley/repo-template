@@ -5,7 +5,8 @@
  *
  * Moved from Code `tools/affected-tests/select.ts` (repo-template#549, code#14238) so every managed repo's
  * `fleet-test-affected` and Code's `pnpm test:affected` share one selector. Pure: inputs are the changed
- * paths, the file list, a file reader and optional extras.
+ * paths, the file list, a file reader and optional extras. The one outside call asks Node whether candidate
+ * changed modules compile (change.ts).
  *
  * A test file (`*.test.*`) or selfcheck (`*.selfcheck.*`) is affected when any of these edges
  * reaches it from a changed path:
@@ -15,8 +16,9 @@
  *   that imports a name the change reaches, or hands on a namespace holding one, is reached as a whole, while a
  *   module that only re-exports (a barrel such as `export { a } from "./changed.ts"`) passes on just the names it
  *   re-exports, so importers of its other names stay out. That holds only when loading the changed file runs
- *   nothing: unless its top level and everything it loads are declarations (purity.ts), the change is reached by
- *   evaluation through every runtime load, re-exports included. Every direct importer of a changed file is reached;
+ *   nothing: unless its top level and everything it loads are declarations (purity.ts), and Node compiles it at
+ *   both revisions (change.ts), the change is reached by evaluation through every runtime load, re-exports
+ *   included. Every direct importer of a changed file is reached;
  * - reference: it names a changed file, or a file reached as a whole, in source text (spawned scripts, fixture or
  *   contract reads). A written path names the tracked file it resolves to from the test's directory or any
  *   directory above it; one that resolves nowhere names a file whose path ends with it (or, when longer, ends
@@ -39,7 +41,7 @@
  */
 import path from "node:path";
 import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.mjs";
-import { createEvaluationCheck, reachChange } from "./change.mjs";
+import { createEvaluationCheck, prunableChanges, reachChange } from "./change.mjs";
 import { Impact } from "./reach.mjs";
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 const SELFCHECK_FILE = /\.selfcheck\.[cm]?[jt]sx?$/;
@@ -463,8 +465,9 @@ export function selectAffectedTests(input) {
     };
     const sideEffectFree = createEvaluationCheck(sources);
     const impact = new Impact(graph.dependents, select, sideEffectFree);
+    const prunable = prunableChanges(changedPaths, graph.loads, sources, sideEffectFree);
     for (const file of changedPaths) {
-        reachChange(file, graph.loads, sources, impact, sideEffectFree);
+        reachChange(file, prunable, impact);
         for (const owner of fixtureOwners(file, runnable))
             select(owner, "fixture", file);
     }

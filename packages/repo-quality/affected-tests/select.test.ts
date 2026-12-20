@@ -485,6 +485,39 @@ void test("name pruning retains runtime failures through evaluation, linking and
   }
 });
 
+void test("a change Node refuses to compile is reached by evaluation: duplicate declarations, reserved bindings, strip-only syntax", () => {
+  const leaf = "src/leaf.ts";
+  const consumer = "test/unrelated-binding.test.ts";
+  // Every revision keeps the same links and exports, so only Node's compile tells them apart.
+  const revision = (body: string, box = "constructor(value: number)"): string =>
+    `import { a } from "./dependency.ts";\nexport const x = 1;\n${body}\nexport class Box { ${box} { void value; } }`;
+  const base = {
+    [leaf]: revision(""),
+    "src/dependency.ts": "export const a = 1;",
+    "src/barrel.ts": 'export { x } from "./leaf.ts";\nexport const ok = 1;',
+    [consumer]: 'import { ok } from "../src/barrel.ts";\nif (ok !== 1) throw new Error("ok changed");',
+  };
+  const changes = [
+    revision("const twice = 1;\nconst twice = 2;"),
+    revision("function twice() {}\nfunction twice() {}"),
+    revision("const arguments = 1;"),
+    revision("const yield = 1;"),
+    revision("const await = 1;"),
+    revision("const a = 2;"),
+    revision("", "constructor(private value: number)"),
+  ];
+  assert.deepEqual(failingTests(base), []);
+  const missed: string[] = [];
+  for (const change of changes) {
+    const head = { ...base, [leaf]: change };
+    assert.deepEqual(failingTests(head), [consumer], change);
+    if (!select([leaf], head, [], undefined, base).tests.includes(consumer)) missed.push(`head: ${change}`);
+    if (!select([leaf], base, [], undefined, head).tests.includes(consumer)) missed.push(`base: ${change}`);
+  }
+  assert.deepEqual(missed, []);
+  assert.ok(!select([leaf], base).tests.includes(consumer), "a change Node compiles at both revisions still prunes by name");
+});
+
 void test("a changed hub itself reaches every importer", () => {
   const selection = select(["src/hub.ts"], hubFixture());
   assert.ok(selection.tests.includes("test/binder-user.test.ts"));
