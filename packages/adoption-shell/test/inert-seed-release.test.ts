@@ -70,6 +70,7 @@ void test("released inert seed closes over exactly its selected safe bytes", () 
   // The template retains its own release notes but no longer ships them to adopters.
   assert.ok(fs.existsSync(path.join(root, "CHANGELOG.md")));
   assert.equal(payload.entries.some((entry) => entry.path === "CHANGELOG.md"), false);
+  assert.equal(payload.entries.some((entry) => entry.path === "CLAUDE.md"), false);
   assert.deepEqual(
     selection.entries.map((entry) => entry.path),
     payload.entries.map((entry) => entry.path),
@@ -88,7 +89,6 @@ void test("released inert seed closes over exactly its selected safe bytes", () 
     [
       ".ops/README.md",
       "AGENTS.md",
-      "CLAUDE.md",
       "GEMINI.md",
       "PRIORITIES.md",
       "docs/RUNBOOK.md",

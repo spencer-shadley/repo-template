@@ -13,7 +13,6 @@
   ".user-surface-lint.schema.json": "copy",
   "AGENTS.md": "merge",
   "CHANGELOG.md": "self",
-  "CLAUDE.md": "copy",
   "GEMINI.md": "copy",
   "PRIORITIES.md": "copy",
   "README.md": "merge",
