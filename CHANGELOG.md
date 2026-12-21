@@ -6,6 +6,13 @@ one entry per user-visible or structural change.
 
 ## [Unreleased]
 
+- Stop copying `CLAUDE.md`. A Markdown link can suppress native `AGENTS.md` loading in Claude Code.
+  Remove prose-only wrappers from existing overlays and keep any Claude-specific instructions.
+  Use `agent-review` as the canary. It has the smallest verification surface among the affected
+  overlays in this change and directly tests the wrapper requirement with its local linter.
+  Follow the [canary rollout criteria](docs/MIGRATION.md#rollout-order) before wider migration.
+  Refs spencer-shadley/code#17561. MAJOR.
+
 ## [4.0.0] - 2026-12-14
 
 Gmail Markdown is the canary. It has the smallest verify surface among the leaf repos inspected
