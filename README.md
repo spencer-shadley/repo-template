@@ -9,7 +9,6 @@ audit, the autonomous loop) rely on these paths.
 | Path | Purpose |
 |---|---|
 | `AGENTS.md` | THE operating manual for agents: commands, verify gate, risk tiers |
-| `CLAUDE.md` | thin pointer at AGENTS.md (single source of truth) |
 | `docs/adr/` | Architecture Decision Records — decide-once, audit-forever |
 | `docs/QUALITY-LINT.md` | required repo-quality bootstrap, including install/check of the versioned default-branch commit guard |
 | `docs/PACKAGE-MANAGER.md` | central latest-tracking selection, Corepack enrollment and versionless consumer acceptance |
@@ -42,7 +41,7 @@ audit, the autonomous loop) rely on these paths.
 | `plans/archive/` | archived completed plan specs/results/logs |
 | `TODO.md` | one-shot setup survey (deleted once setup completes) |
 | `docs/ARCHITECTURE.md` | the system map agents load when entering cold |
-| `GEMINI.md` | thin pointer (every agent tool gets one; all point at AGENTS.md) |
+| `GEMINI.md` | thin pointer to AGENTS.md for Gemini |
 | `.gitignore` | secret/transient ignore baseline, including incident-log tracking exceptions |
 | `.github/workflows/ci.yml` | advisory clean-room CI skeleton |
 | `.github/pull_request_template.md` | review prompts for side effects and obligations |
