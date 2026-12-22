@@ -77,7 +77,7 @@ as the universe, and keep the whole suite under `test:all` for the gate.
 - Selection: the shared selector (`@spencer-shadley/repo-quality/affected-tests/select`, moved from
   Code): changed tests, tests that import a changed file through any chain of relative imports,
   tests that name it, fixtures, changed `package.json` scripts and directory references. Only files
-  the globs match can run; each runs as its own `node --test <file>`, at most min(4, CPUs) at once.
+  the globs match can run; each runs as its own `node --test <file>`, a quarter of the threads at once (at least 4, never more than the threads).
 - Nothing affected prints `fleet-test-affected: no affected tests for <n> changed path(s)` and exits 0.
 - `--list` prints the selection and why; `--all` runs every file the globs match; `--files <file>...`
   runs exactly those files (`pnpm test:edit <file>`).

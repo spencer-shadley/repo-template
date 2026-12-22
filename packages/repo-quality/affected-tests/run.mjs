@@ -118,7 +118,11 @@ function runOne(file, options, cwd) {
         });
     });
 }
-/** Runs each file as its own `node --test` child, at most min(4, availableParallelism) at once. */
+/** Files run at once: a quarter of the threads because hosts run several gates together, never under 4 or over the threads. */
+export function testWidth(files, cpus = availableParallelism()) {
+    return Math.max(1, Math.min(files, cpus, Math.max(4, Math.floor(cpus / 4))));
+}
+/** Runs each file as its own `node --test` child, `testWidth` at once. */
 export async function runTestFiles(files, options, cwd) {
     const results = [];
     let next = 0;
@@ -142,8 +146,7 @@ export async function runTestFiles(files, options, cwd) {
     for (const signal of signals)
         process.once(signal, interrupt);
     try {
-        const width = Math.max(1, Math.min(4, availableParallelism(), files.length));
-        await Promise.all(Array.from({ length: width }, worker));
+        await Promise.all(Array.from({ length: testWidth(files.length) }, worker));
     }
     finally {
         for (const signal of signals)
