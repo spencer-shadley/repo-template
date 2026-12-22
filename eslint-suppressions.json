@@ -126,7 +126,7 @@
   },
   "packages/repo-quality/affected-tests/select.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 19
+      "count": 16
     },
     "complexity": {
       "count": 4
