@@ -11,7 +11,7 @@ import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError, type AffectedRunOptions, type RunMap } from "./args.ts";
-import { collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.ts";
+import { baseFileReader, collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.ts";
 import { normalizeRepoPath, selectAffectedTests, type AffectedSelection } from "./select.ts";
 
 const PREFIX = "fleet-test-affected:";
@@ -181,6 +181,7 @@ function affectedPlan(options: AffectedRunOptions, universe: readonly string[], 
     changedPaths,
     files: workingTreeFiles(root),
     readFile: (file) => readFileSync(path.join(root, file), "utf8"),
+    readBaseFile: baseFileReader(root, base),
     changedScripts: collectChangedScripts(root, base, changedPaths),
   });
   return { plan: planAffectedRun(selection, universe, relativeTo(root, cwd), options.runMap), changed: changedPaths.length, base };

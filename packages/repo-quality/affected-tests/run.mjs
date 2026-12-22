@@ -13,7 +13,7 @@ import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError } from "./args.mjs";
-import { collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.mjs";
+import { baseFileReader, collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.mjs";
 import { normalizeRepoPath, selectAffectedTests } from "./select.mjs";
 const PREFIX = "fleet-test-affected:";
 const compareStrings = (left, right) => left.localeCompare(right);
@@ -175,6 +175,7 @@ function affectedPlan(options, universe, cwd) {
         changedPaths,
         files: workingTreeFiles(root),
         readFile: (file) => readFileSync(path.join(root, file), "utf8"),
+        readBaseFile: baseFileReader(root, base),
         changedScripts: collectChangedScripts(root, base, changedPaths),
     });
     return { plan: planAffectedRun(selection, universe, relativeTo(root, cwd), options.runMap), changed: changedPaths.length, base };
