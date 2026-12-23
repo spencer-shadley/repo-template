@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildHermeticTestEnvironment } from "../hermetic-test-preload/env.ts";
 import { parseAffectedArgs, parseRunMap, toRunPath, UsageError } from "./args.ts";
 import { parsePorcelainZ } from "./git.ts";
-import { expandUniverse, planAffectedRun } from "./run.ts";
+import { expandUniverse, planAffectedRun, testWidth } from "./run.ts";
 
 const CLI = fileURLToPath(new URL("cli.ts", import.meta.url));
 
@@ -230,4 +230,10 @@ void test("cli: a package directory selects from its own universe with an explic
     assert.match(result.out, /1 of 1 test file\(s\) affected by 1 changed path\(s\) vs master/);
     assert.match(result.out, / {2}test\/x\.test\.ts {2}\(import from pkg\/lib\/x\.ts\)/);
   });
+});
+
+void test("width scales to a quarter of the host threads, at least 4, bounded by threads and files", () => {
+  assert.deepEqual([28, 32, 8, 2].map(cpus => testWidth(100, cpus)), [7, 8, 4, 2]);
+  assert.equal(testWidth(3, 32), 3);
+  assert.equal(testWidth(0, 32), 1);
 });
