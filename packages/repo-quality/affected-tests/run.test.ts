@@ -220,6 +220,39 @@ void test("cli: a timed-out file is killed with the test process node --test sta
   });
 });
 
+void test("cli --gate: edited tests run first, and the base rerun runs exactly the tip's failed files that exist there", () => {
+  withRepo(({ root, env, clone }) => {
+    const failing = (name: string): string => `import test from "node:test";\nvoid test(${JSON.stringify(name)}, () => { throw new Error("boom"); });\n`;
+    write(clone, "src/core.ts", "export const core = 2;\n");
+    write(clone, "src/other.test.ts", failing("edited"));
+    write(clone, "src/new.test.ts", failing("added"));
+    const tip = cli(clone, env, ["src/*.test.ts", "--gate"]);
+    assert.equal(tip.status, 1, tip.out);
+    assert.match(tip.out, /new\.test\.ts {2}\(changed[^\n]*\n {2}src\/other\.test\.ts {2}\(changed[^\n]*\n {2}src\/core\.test\.ts {2}\(import/);
+    const stages = [...tip.out.matchAll(/^@@AO_LAND_GATE_STAGE@@(.+)$/gm)].map((match): unknown => JSON.parse(match[1] ?? ""));
+    assert.deepEqual(new Set(stages.map((stage) => JSON.stringify(stage))), new Set([
+      '{"stageId":"affected:src/core.test.ts","verdict":"pass","artifacts":["src/core.test.ts"]}',
+      '{"stageId":"affected:src/new.test.ts","verdict":"fail","artifacts":["src/new.test.ts"]}',
+      '{"stageId":"affected:src/other.test.ts","verdict":"fail","artifacts":["src/other.test.ts"]}',
+    ]));
+    assert.match(tip.out, /failing tests:[^@]*edited[^@]*boom[^@]*\n@@AO_LAND_GATE_STAGE@@\{"stageId":"affected:src\/other/, "a file's report comes right before its stage line");
+    const payload = /^## gate-selection: (.+)$/m.exec(tip.out)?.[1] ?? "";
+
+    mustGit(clone, env, ["stash", "--include-untracked"]);
+    const pin = path.join(root, "pin.json");
+    writeFileSync(pin, payload, "utf8");
+    const baseEnv = { ...env, CLI_WRAPPERS_GATE_BASE_SELECTION_FILE: pin };
+    const base = cli(clone, baseEnv, ["src/*.test.ts", "--gate"]);
+    assert.equal(base.status, 0, base.out);
+    assert.match(base.out, /base rerun: 1 of the tip's 2 failed file\(s\) exist here\n {2}src\/other\.test\.ts/);
+    assert.match(base.out, /1 passed, 0 failed \(1 file\(s\)\)/);
+    assert.doesNotMatch(base.out, /gate-selection/);
+    writeFileSync(pin, '{"schema":"something-else"}', "utf8");
+    assert.equal(cli(clone, baseEnv, ["src/*.test.ts", "--gate"]).status, 2, "a foreign selection is an error, not an empty pass");
+    assert.doesNotMatch(cli(clone, env, ["src/*.test.ts", "--all"]).out, /AO_LAND_GATE_STAGE/);
+  });
+});
+
 void test("cli: a package directory selects from its own universe with an explicit --base", () => {
   withRepo(({ env, clone }) => {
     mustGit(clone, env, ["switch", "-c", "feature"]);

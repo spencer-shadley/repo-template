@@ -27,7 +27,7 @@ export default [
       "packages/repo-quality/*/*.mjs",
       // top-level emitted entrypoints (the `sources` list in tools/emit-repo-quality.ts); tsc adds
       // runtime helpers to affected-tests.mjs that the script rules reject (repo-template#554)
-      "packages/repo-quality/{index,jscpd,knip,secret-scan,affected-tests}.mjs",
+      "packages/repo-quality/{index,jscpd,knip,secret-scan,affected-tests,changed-lint}.mjs",
     ],
   },
   ...qualityRules(),

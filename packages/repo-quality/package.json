@@ -1,6 +1,6 @@
 {
   "name": "@spencer-shadley/repo-quality",
-  "version": "1.12.3",
+  "version": "1.13.0",
   "type": "module",
   "private": false,
   "exports": {
@@ -51,9 +51,15 @@
       "types": "./affected-tests/select.ts",
       "default": "./affected-tests/select.mjs"
     },
+    "./changed-lint.mjs": "./changed-lint.mjs",
+    "./changed-lint": {
+      "types": "./changed-lint/index.ts",
+      "default": "./changed-lint/index.mjs"
+    },
     "./package-manager-selection.json": "./package-manager-selection.json"
   },
   "bin": {
+    "fleet-lint-changed": "./changed-lint.mjs",
     "fleet-test-affected": "./affected-tests.mjs"
   },
   "fleetRequirements": {

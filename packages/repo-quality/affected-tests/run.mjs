@@ -13,6 +13,7 @@ import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError } from "./args.mjs";
+import { baseRerunFiles, selectionLine, stageLine } from "./gate.mjs";
 import { baseFileReader, collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.mjs";
 import { normalizeRepoPath, selectAffectedTests } from "./select.mjs";
 const PREFIX = "fleet-test-affected:";
@@ -50,7 +51,10 @@ export function planAffectedRun(selection, universe, prefix, runMap) {
         if (inUniverse.has(file) && !planned.has(file))
             planned.set(file, reason ? `${reason.edge} from ${reason.from}` : "selected");
     }
-    return [...planned].map(([file, reason]) => ({ file, reason })).toSorted((left, right) => compareStrings(left.file, right.file));
+    // Edited tests run first, so a run cut short has already measured them (code#17497).
+    const rank = ({ reason }) => Number(!reason.startsWith("changed "));
+    return [...planned].map(([file, reason]) => ({ file, reason }))
+        .toSorted((left, right) => rank(left) - rank(right) || compareStrings(left.file, right.file));
 }
 /**
  * The environment each child runs in. NODE_TEST_CONTEXT marks a process as a child of a running `node --test`; a
@@ -108,6 +112,8 @@ function runOne(file, options, cwd) {
             const seconds = ((Date.now() - started) / 1000).toFixed(1);
             process.stdout.write(`\n${PREFIX} ${passed ? "PASS" : "FAIL"} ${file} (${seconds}s)${note}${error ? ` ${error.message}` : ""}\n`);
             process.stdout.write(Buffer.concat(output));
+            if (options.gate)
+                process.stdout.write(stageLine(file, passed, code !== null && note === "" && error === undefined));
             resolve({ file, passed });
         };
         child.once("error", (error) => {
@@ -154,11 +160,13 @@ export async function runTestFiles(files, options, cwd) {
     }
     return results.toSorted((left, right) => compareStrings(left.file, right.file));
 }
-function summarize(results) {
+function summarize(results, gate) {
     const failed = results.filter((result) => !result.passed).map((result) => result.file);
     process.stdout.write(`\n${PREFIX} ${String(results.length - failed.length)} passed, ${String(failed.length)} failed (${String(results.length)} file(s))\n`);
     for (const file of failed)
         process.stdout.write(`${PREFIX} failed: ${file}\n`);
+    if (gate && failed.length > 0)
+        process.stdout.write(selectionLine(failed));
     return failed.length === 0 ? 0 : 1;
 }
 function relativeTo(root, cwd) {
@@ -199,7 +207,13 @@ function universeOf(options, cwd) {
 }
 async function execute(options, cwd) {
     let plan;
-    if (options.files === null) {
+    const rerun = options.gate ? baseRerunFiles(process.env) : null;
+    if (rerun !== null) {
+        // At the base commit the diff is empty; run what failed at the tip, except files the change added.
+        plan = rerun.filter((file) => statSync(path.join(cwd, file), { throwIfNoEntry: false })?.isFile() === true).map((file) => ({ file, reason: "failed at the tip" }));
+        process.stdout.write(`${PREFIX} base rerun: ${String(plan.length)} of the tip's ${String(rerun.length)} failed file(s) exist here\n`);
+    }
+    else if (options.files === null) {
         const universe = universeOf(options, cwd);
         if (options.all) {
             plan = universe.map((file) => ({ file, reason: "--all" }));
@@ -222,7 +236,7 @@ async function execute(options, cwd) {
         process.stdout.write(`  ${entry.file}  (${entry.reason})\n`);
     if (options.list)
         return 0;
-    return summarize(await runTestFiles(plan.map((entry) => entry.file), options, cwd));
+    return summarize(await runTestFiles(plan.map((entry) => entry.file), options, cwd), options.gate && rerun === null);
 }
 /** CLI entry: 0 when every selected file passed (or none was affected), 1 when any failed, 2 on a usage or git error. */
 export async function main(argv, cwd = process.cwd()) {

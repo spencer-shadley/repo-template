@@ -9,7 +9,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const scratchRoot = mkdtempSync(join(tmpdir(), "repo-quality-npm-conformance-"));
 const consumerRoot = join(scratchRoot, "consumer");
 const packageName = "@spencer-shadley/repo-quality";
-const packageVersion = "1.12.3";
+const packageVersion = "1.13.0";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -80,7 +80,7 @@ function testInstall(url: string, artifactCommit: string, isRemote: boolean) {
     );
   }
   const exports = readRecord(installedPackage["exports"], `${packageName} exports`);
-  for (const requiredExport of [".", "./knip.mjs", "./jscpd.mjs", "./secret-scan.mjs", "./todo-issue-link.mjs", "./docs-only-gate.mjs", "./hermetic-test-preload.mjs", "./default-branch-guard.mjs", "./affected-tests.mjs"]) {
+  for (const requiredExport of [".", "./knip.mjs", "./jscpd.mjs", "./secret-scan.mjs", "./todo-issue-link.mjs", "./docs-only-gate.mjs", "./hermetic-test-preload.mjs", "./default-branch-guard.mjs", "./affected-tests.mjs", "./changed-lint.mjs"]) {
     if (!(requiredExport in exports)) throw new TypeError(`${packageName} is missing export ${requiredExport}`);
   }
 
@@ -89,7 +89,7 @@ function testInstall(url: string, artifactCommit: string, isRemote: boolean) {
     `const kit = await import(${JSON.stringify(packageName)});\n`
       + `if (!kit.qualityRules) throw new TypeError("qualityRules export missing");\n`
       // Library subpaths must resolve to JavaScript: Node will not strip types under node_modules (repo-template#491).
-      + ["todo-issue-link", "docs-only-gate", "hermetic-test-preload", "hermetic-test-preload/lint", "default-branch-guard", "affected-tests", "affected-tests/select"]
+      + ["todo-issue-link", "docs-only-gate", "hermetic-test-preload", "hermetic-test-preload/lint", "default-branch-guard", "affected-tests", "affected-tests/select", "changed-lint"]
         .map((subpath) => `await import(${JSON.stringify(`${packageName}/${subpath}`)});\n`)
         .join(""),
   );

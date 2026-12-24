@@ -28,21 +28,15 @@
  * - directory: its source names a tracked directory (two or more segments) that holds the changed file. A
  *   `join()` names the directory its quoted arguments spell, never a parent of it;
  * - literal: a code file names the changed code file as a quoted path (a dynamic `import(modulePath)` or a
- *   spawned-script constant); selects that file and its direct importers, not their whole closure;
- * - package: an upstream internal package changed (a `node_modules/<package>/...` path or `--package`),
- *   and the file imports a subpath whose entry reaches the changed file; changes flow through internal
- *   packages that import each other, and `import type` never counts;
- * - runner: the changed file is loaded by the test runner preload, so every test and selfcheck is affected;
- * - trace: a traced run saw it load, read or spawn the changed path, or list the directory an added or removed path
- *   sits in (trace-map.ts). Scanners, computed loaders and computed data paths are visible only at runtime; this edge
- *   is counted only where no static edge fired.
+ *   spawned-script constant); selects that file and its direct importers, not their whole closure. An empty
+ *   `export type {} from "./x.ts"` loads nothing but marks the file as standing in for `x.ts`, so it is a literal too.
  */
 import path from "node:path";
-import { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.ts";
+import { parseModuleEdges, resolveImportCandidates } from "./imports.ts";
 import { createEvaluationCheck, prunableChanges, reachChange } from "./change.ts";
 import { Impact, type Dependent } from "./reach.ts";
 
-export type AffectedEdge = "changed" | "import" | "reference" | "fixture" | "script" | "directory" | "literal" | "package" | "runner" | "trace";
+export type AffectedEdge = "changed" | "import" | "reference" | "fixture" | "script" | "directory" | "literal";
 
 export interface AffectedSelection {
   tests: string[];
@@ -61,23 +55,6 @@ export interface SelectionInput {
   readBaseFile?: (file: string) => string | undefined;
   /** Script names whose command text differs from the base package.json, with that text. */
   changedScripts?: readonly string[];
-  /** Installed internal packages, whose contents change without a commit here. */
-  upstream?: UpstreamInput;
-  /** Runtime trace map (trace-map.ts): repo path, or `dir/` for a listed directory -> runnables a traced run saw touch it. */
-  traceMap?: ReadonlyMap<string, readonly string[]>;
-  /** Whether a file or directory exists in the base tree. Without it, every changed path may have changed its parent's listing. */
-  inBase?: (file: string) => boolean;
-}
-
-export interface UpstreamInput {
-  /** Internal package names (`@scope/name` or `name`), installed at `node_modules/<name>`. */
-  packages: readonly string[];
-  /** Repo-relative files of one installed package, without its nested node_modules. */
-  listFiles: (name: string) => readonly string[];
-  /** Whole packages that changed (`--package <name>`); single files arrive as `node_modules/<name>/...` paths. */
-  changedPackages?: readonly string[];
-  /** Repo-relative files every test and selfcheck process loads first (the hermetic preload). */
-  runnerPreloads?: readonly string[];
 }
 
 const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
@@ -92,8 +69,11 @@ const CODE_PATH_LITERAL = /["']((?:\.{1,2}\/)?[\w@.\-]+(?:\/[\w@.\-]+)*\.[cm]?[j
 const DIRECTORY_LITERAL = /["']((?:\.{1,2}\/)*[\w@-]+(?:\/[\w@.-]+)+)\/?["']/g;
 /** `path.join("a", "b")` / `resolve(...)` argument lists, whose quoted segments may spell a directory. */
 const JOIN_CALL = /(?:join|resolve)\(([^()]*)\)/g;
-/** Bare value imports: `import`/`export ... from`, side-effect imports, `require()` and `import()`; never `import type`. */
-const VALUE_IMPORT = /(?:\b(?:import|export)\s+(?!type\s)(?:[^;'"]*?\bfrom\s+)?|\brequire\(\s*|\bimport\(\s*)["']([^"'.][^"']*)["']/g;
+/**
+ * An empty type re-export: a thin caller's marker for the module it loads by a computed path (code#17722). Only one
+ * plain path matches, so an `import()` inside template text is never swallowed.
+ */
+const EMPTY_TYPE_REEXPORT = /^[ \t]*export\s+type\s*\{\s*\}\s*from\s*["'](\.[\w@./-]+)["']/gm;
 
 const compareStrings = (left: string, right: string): number => left.localeCompare(right);
 
@@ -145,8 +125,6 @@ interface Graph {
   literalNamers: Map<string, Set<string>>;
   /** Tracked directory → runnable files whose text names it. */
   directoryNamers: Map<string, Set<string>>;
-  /** Bare specifier → files that value-import it. */
-  bareImporters: Map<string, Set<string>>;
   /** Basename → paths runnable files name with that basename. */
   pathTokens: Map<string, PathToken[]>;
   tracked: Set<string>;
@@ -276,7 +254,6 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
   const importers = new Map<string, Set<string>>();
   const literalNamers = new Map<string, Set<string>>();
   const directoryNamers = new Map<string, Set<string>>();
-  const bareImporters = new Map<string, Set<string>>();
   const tracked = new Set(files);
   const directories = new Set<string>();
   for (const file of files) {
@@ -306,7 +283,9 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
         if (tracked.has(candidate)) addTo(loads, file, candidate);
       }
     }
-    for (const match of source.matchAll(VALUE_IMPORT)) addTo(bareImporters, match[1] as string, file);
+    for (const [, specifier = ""] of source.matchAll(EMPTY_TYPE_REEXPORT)) {
+      for (const candidate of resolveImportCandidates(file, specifier)) addTo(literalNamers, candidate, file);
+    }
     const code = pathValueText(source);
     for (const match of code.matchAll(CODE_PATH_LITERAL)) {
       for (const candidate of literalCandidates(file, match[1] as string)) {
@@ -321,7 +300,7 @@ function buildGraph(files: readonly string[], readFile: (file: string) => string
     }
     for (const token of pathTokensOf(file, source)) pushTo(pathTokens, path.posix.basename(token.path), token);
   }
-  return { importers, dependents, loads, literalNamers, directoryNamers, bareImporters, pathTokens, tracked, basenameCounts };
+  return { importers, dependents, loads, literalNamers, directoryNamers, pathTokens, tracked, basenameCounts };
 }
 
 /** Runnable files whose text names `file` (see tokenNames). */
@@ -354,152 +333,6 @@ function scriptTargets(changedScripts: readonly string[], runnable: ReadonlySet<
   return [...found];
 }
 
-const isPackageSpecifier = (specifier: string, name: string): boolean => specifier === name || specifier.startsWith(`${name}/`);
-
-/** The file a package `exports` entry names for `import`, else `default`. */
-function exportTarget(entry: unknown): string | undefined {
-  if (typeof entry === "string") return entry;
-  if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return undefined;
-  const record = entry as Record<string, unknown>;
-  for (const condition of ["import", "node", "default"]) {
-    const target = exportTarget(record[condition]);
-    if (target !== undefined) return target;
-  }
-  return undefined;
-}
-
-/** `node_modules/<name>/...` file a bare specifier loads, from the package's `exports` (or `main`), or undefined. */
-function resolvePackageSpecifier(specifier: string, name: string, readFile: (file: string) => string): string | undefined {
-  let manifest: Record<string, unknown>;
-  try {
-    manifest = JSON.parse(readFile(`node_modules/${name}/package.json`)) as Record<string, unknown>;
-  } catch {
-    return undefined;
-  }
-  const subpath = `.${specifier.slice(name.length)}`;
-  const exportsField = manifest["exports"];
-  let target: string | undefined;
-  if (exportsField !== undefined && exportsField !== null && typeof exportsField === "object" && !Array.isArray(exportsField)
-    && Object.keys(exportsField).some((key) => key.startsWith("."))) {
-    const map = exportsField as Record<string, unknown>;
-    target = exportTarget(map[subpath]);
-    for (const [key, value] of Object.entries(map)) {
-      if (target !== undefined) break;
-      const star = key.indexOf("*");
-      if (star < 0 || !subpath.startsWith(key.slice(0, star)) || !subpath.endsWith(key.slice(star + 1))) continue;
-      target = exportTarget(value)?.replace("*", subpath.slice(star, subpath.length - (key.length - star - 1)));
-    }
-  } else if (subpath === ".") {
-    target = exportTarget(exportsField) ?? (typeof manifest["main"] === "string" ? manifest["main"] : "index.js");
-  } else {
-    target = subpath;
-  }
-  return target === undefined ? undefined : path.posix.normalize(`node_modules/${name}/${target}`);
-}
-
-/** Changed package files reach only importers whose subpath entry loads them (static relative closure). */
-class UpstreamGraph {
-  private readonly closures = new Map<string, Set<string> | null>();
-  private readonly internalImports = new Map<string, Map<string, Set<string>>>();
-  private readonly upstream: UpstreamInput;
-  private readonly readFile: (file: string) => string;
-  constructor(upstream: UpstreamInput, readFile: (file: string) => string) {
-    this.upstream = upstream;
-    this.readFile = readFile;
-  }
-
-  ownerOf(file: string): string | undefined {
-    return this.upstream.packages.find((name) => file.startsWith(`node_modules/${name}/`));
-  }
-
-  /** Files a specifier's entry loads through relative imports; null when it cannot be resolved (treat as reached). */
-  closure(specifier: string, name: string): Set<string> | null {
-    const cached = this.closures.get(specifier);
-    if (cached !== undefined) return cached;
-    const entry = resolvePackageSpecifier(specifier, name, this.readFile);
-    const result = entry === undefined ? null : this.closureFrom(entry, name);
-    this.closures.set(specifier, result);
-    return result;
-  }
-
-  /** Package files `entry` loads through relative imports, itself included; null when it is not a package file. */
-  closureFrom(entry: string, name: string): Set<string> | null {
-    const files = new Set(this.upstream.listFiles(name));
-    if (!files.has(entry)) return null;
-    const reached = new Set<string>();
-    const pending = [entry];
-    while (pending.length > 0) {
-      const file = pending.pop() as string;
-      if (reached.has(file)) continue;
-      reached.add(file);
-      if (!CODE_FILE.test(file)) continue;
-      let source: string;
-      try {
-        source = this.readFile(file);
-      } catch {
-        continue;
-      }
-      for (const specifier of parseImportSpecifiers(source)) {
-        for (const candidate of resolveImportCandidates(file, specifier)) if (files.has(candidate)) pending.push(candidate);
-      }
-    }
-    return reached;
-  }
-
-  /** True when importing `specifier` loads any changed file of `name` (`all` = the whole package changed). */
-  reaches(specifier: string, name: string, changed: ReadonlySet<string> | "all"): boolean {
-    if (changed === "all" || changed.has(`node_modules/${name}/package.json`)) return true;
-    const closure = this.closure(specifier, name);
-    return closure === null || [...changed].some((file) => closure.has(file));
-  }
-
-  /** Bare value imports of other internal packages, per package. */
-  private importsOf(name: string): Map<string, Set<string>> {
-    let found = this.internalImports.get(name);
-    if (found) return found;
-    found = new Map();
-    for (const file of this.upstream.listFiles(name)) {
-      if (!CODE_FILE.test(file) || DECLARATION_FILE.test(file)) continue;
-      let source: string;
-      try {
-        source = this.readFile(file);
-      } catch {
-        continue;
-      }
-      for (const match of source.matchAll(VALUE_IMPORT)) {
-        const specifier = match[1] as string;
-        if (this.upstream.packages.some((other) => other !== name && isPackageSpecifier(specifier, other))) addTo(found, specifier, file);
-      }
-    }
-    this.internalImports.set(name, found);
-    return found;
-  }
-
-  /** Changed packages, widened through internal packages that import a changed subpath. */
-  expand(changed: Map<string, Set<string> | "all">): Map<string, Set<string> | "all"> {
-    const result = new Map(changed);
-    const pending = [...changed.keys()];
-    while (pending.length > 0) {
-      const name = pending.pop() as string;
-      const files = result.get(name) as Set<string> | "all";
-      for (const other of this.upstream.packages) {
-        if (other === name || result.get(other) === "all") continue;
-        const into = (result.get(other) ?? new Set<string>()) as Set<string>;
-        const before = into.size;
-        for (const [specifier, importers] of this.importsOf(other)) {
-          if (!isPackageSpecifier(specifier, name) || !this.reaches(specifier, name, files)) continue;
-          for (const importer of importers) into.add(importer);
-        }
-        if (into.size > before) {
-          result.set(other, into);
-          pending.push(other);
-        }
-      }
-    }
-    return result;
-  }
-}
-
 export function selectAffectedTests(input: SelectionInput): AffectedSelection {
   const files = [...new Set(input.files.map(normalizeRepoPath))];
   const changedPaths = [...new Set(input.changedPaths.map(normalizeRepoPath))].toSorted(compareStrings);
@@ -524,7 +357,6 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
     reachChange(file, prunable, impact);
     for (const owner of fixtureOwners(file, runnable)) select(owner, "fixture", file);
   }
-  if (input.upstream) selectUpstream(input.upstream, input.readFile, graph, changedPaths, runnable, impact, select);
   impact.settle();
   for (const file of changedPaths) {
     const parts = file.split("/");
@@ -549,29 +381,6 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
     }
   }
   for (const target of scriptTargets(input.changedScripts ?? [], runnableSet)) select(target, "script", "package.json");
-  if (input.traceMap) {
-    for (const file of changedPaths) for (const runnable of input.traceMap.get(file) ?? []) select(runnable, "trace", file);
-    // A listing changes only when an entry is added or removed; a new or removed directory changes its parent's too.
-    const present = new Set(files);
-    const presentDirs = new Set(files.flatMap((file) => file.split("/").slice(0, -1).map((_, end, parts) => parts.slice(0, end + 1).join("/"))));
-    for (const file of changedPaths) {
-      if (present.has(file) && input.inBase?.(file) === true) continue;
-      for (let entry = file, dir = path.posix.dirname(file); dir !== "."; entry = dir, dir = path.posix.dirname(dir)) {
-        if (entry !== file && (!input.inBase || input.inBase(entry) === presentDirs.has(entry))) break;
-        for (const runnable of input.traceMap.get(`${dir}/`) ?? []) select(runnable, "trace", `${file} (listed in ${dir}/)`);
-      }
-      for (let dir = path.posix.dirname(file); dir !== "."; dir = path.posix.dirname(dir)) {
-        for (const runnable of input.traceMap.get(`${dir}/**`) ?? []) select(runnable, "trace", `${file} (listed recursively in ${dir}/)`);
-      }
-    }
-    const wholePackages = (input.upstream?.changedPackages ?? []).map((name) => `node_modules/${name}/`);
-    if (wholePackages.length > 0) {
-      for (const [file, runnables] of input.traceMap) {
-        if (!wholePackages.some((prefix) => file.startsWith(prefix))) continue;
-        for (const runnable of runnables) select(runnable, "trace", file);
-      }
-    }
-  }
 
   const selected = [...reasons.keys()].toSorted(compareStrings);
   return {
@@ -580,43 +389,6 @@ export function selectAffectedTests(input: SelectionInput): AffectedSelection {
     reasons: Object.fromEntries([...reasons].toSorted(([left], [right]) => compareStrings(left, right))),
     changedPaths,
   };
-}
-
-function selectUpstream(
-  upstream: UpstreamInput,
-  readFile: (file: string) => string,
-  graph: Graph,
-  changedPaths: readonly string[],
-  runnable: readonly string[],
-  impact: Impact,
-  select: (file: string, edge: AffectedEdge, from: string) => void,
-): void {
-  const upstreamGraph = new UpstreamGraph(upstream, readFile);
-  const changed = new Map<string, Set<string> | "all">();
-  for (const name of upstream.changedPackages ?? []) changed.set(name, "all");
-  for (const file of changedPaths) {
-    const owner = upstreamGraph.ownerOf(file);
-    if (owner === undefined || changed.get(owner) === "all") continue;
-    const files = (changed.get(owner) ?? new Set<string>()) as Set<string>;
-    files.add(file);
-    changed.set(owner, files);
-  }
-  if (changed.size === 0) return;
-  const expanded = upstreamGraph.expand(changed);
-  for (const preload of upstream.runnerPreloads ?? []) {
-    const owner = upstreamGraph.ownerOf(preload);
-    const files = owner === undefined ? undefined : expanded.get(owner);
-    if (owner === undefined || files === undefined) continue;
-    const loaded = upstreamGraph.closureFrom(preload, owner);
-    const loads = files === "all" || loaded === null || [...files].some((file) => loaded.has(file));
-    if (loads) for (const test of runnable) select(test, "runner", preload);
-  }
-  for (const [specifier, importers] of graph.bareImporters) {
-    for (const [name, files] of expanded) {
-      if (!isPackageSpecifier(specifier, name) || !upstreamGraph.reaches(specifier, name, files)) continue;
-      for (const importer of importers) impact.reachEvaluation(importer, "package", specifier);
-    }
-  }
 }
 
 /** Script command text that is new or different in `current` relative to `base`. */

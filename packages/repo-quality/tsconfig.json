@@ -9,6 +9,7 @@
     "./*.ts",
     "./hermetic-test-preload/*.ts",
     "./default-branch-guard/*.ts",
-    "./affected-tests/*.ts"
+    "./affected-tests/*.ts",
+    "./changed-lint/*.ts"
   ]
 }

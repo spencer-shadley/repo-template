@@ -11,6 +11,7 @@ import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import path from "node:path";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError, type AffectedRunOptions, type RunMap } from "./args.ts";
+import { baseRerunFiles, selectionLine, stageLine } from "./gate.ts";
 import { baseFileReader, collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.ts";
 import { normalizeRepoPath, selectAffectedTests, type AffectedSelection } from "./select.ts";
 
@@ -53,7 +54,10 @@ export function planAffectedRun(selection: AffectedSelection, universe: readonly
     const reason = selection.reasons[selected];
     if (inUniverse.has(file) && !planned.has(file)) planned.set(file, reason ? `${reason.edge} from ${reason.from}` : "selected");
   }
-  return [...planned].map(([file, reason]) => ({ file, reason })).toSorted((left, right) => compareStrings(left.file, right.file));
+  // Edited tests run first, so a run cut short has already measured them (code#17497).
+  const rank = ({ reason }: PlannedFile): number => Number(!reason.startsWith("changed "));
+  return [...planned].map(([file, reason]) => ({ file, reason }))
+    .toSorted((left, right) => rank(left) - rank(right) || compareStrings(left.file, right.file));
 }
 
 interface FileResult {
@@ -117,6 +121,7 @@ function runOne(file: string, options: AffectedRunOptions, cwd: string): Promise
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       process.stdout.write(`\n${PREFIX} ${passed ? "PASS" : "FAIL"} ${file} (${seconds}s)${note}${error ? ` ${error.message}` : ""}\n`);
       process.stdout.write(Buffer.concat(output));
+      if (options.gate) process.stdout.write(stageLine(file, passed, code !== null && note === "" && error === undefined));
       resolve({ file, passed });
     };
     child.once("error", (error) => {
@@ -160,10 +165,11 @@ export async function runTestFiles(files: readonly string[], options: AffectedRu
   return results.toSorted((left, right) => compareStrings(left.file, right.file));
 }
 
-function summarize(results: readonly FileResult[]): number {
+function summarize(results: readonly FileResult[], gate: boolean): number {
   const failed = results.filter((result) => !result.passed).map((result) => result.file);
   process.stdout.write(`\n${PREFIX} ${String(results.length - failed.length)} passed, ${String(failed.length)} failed (${String(results.length)} file(s))\n`);
   for (const file of failed) process.stdout.write(`${PREFIX} failed: ${file}\n`);
+  if (gate && failed.length > 0) process.stdout.write(selectionLine(failed));
   return failed.length === 0 ? 0 : 1;
 }
 
@@ -204,7 +210,12 @@ function universeOf(options: AffectedRunOptions, cwd: string): string[] {
 
 async function execute(options: AffectedRunOptions, cwd: string): Promise<number> {
   let plan: PlannedFile[];
-  if (options.files === null) {
+  const rerun = options.gate ? baseRerunFiles(process.env) : null;
+  if (rerun !== null) {
+    // At the base commit the diff is empty; run what failed at the tip, except files the change added.
+    plan = rerun.filter((file) => statSync(path.join(cwd, file), { throwIfNoEntry: false })?.isFile() === true).map((file) => ({ file, reason: "failed at the tip" }));
+    process.stdout.write(`${PREFIX} base rerun: ${String(plan.length)} of the tip's ${String(rerun.length)} failed file(s) exist here\n`);
+  } else if (options.files === null) {
     const universe = universeOf(options, cwd);
     if (options.all) {
       plan = universe.map((file) => ({ file, reason: "--all" }));
@@ -223,7 +234,7 @@ async function execute(options: AffectedRunOptions, cwd: string): Promise<number
   }
   for (const entry of plan) process.stdout.write(`  ${entry.file}  (${entry.reason})\n`);
   if (options.list) return 0;
-  return summarize(await runTestFiles(plan.map((entry) => entry.file), options, cwd));
+  return summarize(await runTestFiles(plan.map((entry) => entry.file), options, cwd), options.gate && rerun === null);
 }
 
 /** CLI entry: 0 when every selected file passed (or none was affected), 1 when any failed, 2 on a usage or git error. */

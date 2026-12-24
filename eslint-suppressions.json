@@ -119,32 +119,21 @@
       "count": 2
     }
   },
-  "packages/repo-quality/affected-tests/select.test.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
   "packages/repo-quality/affected-tests/select.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 16
+      "count": 6
     },
     "complexity": {
-      "count": 4
-    },
-    "max-params": {
-      "count": 1
+      "count": 2
     },
     "no-useless-escape": {
       "count": 2
     },
     "sonarjs/cognitive-complexity": {
-      "count": 6
+      "count": 2
     },
     "sonarjs/super-linear-regex": {
-      "count": 5
-    },
-    "unicorn/no-negated-array-predicate": {
-      "count": 1
+      "count": 4
     },
     "unicorn/prefer-string-replace-all": {
       "count": 3
