@@ -50,7 +50,8 @@ export interface ChangedLintDeps {
 
 interface Finding {
   readonly file: string;
-  readonly line: number;
+  /** Null when ESLint names no line. Some rules report the whole file as line 0, which no change adds. */
+  readonly line: number | null;
   readonly text: string;
 }
 
@@ -115,7 +116,7 @@ const record = (value: unknown): Record<string, unknown> => (typeof value === "o
 /** One ESLint message as a finding; none for a warning. */
 function toFinding(file: string, { severity, line, ruleId, message }: Record<string, unknown>): Finding[] {
   if (severity !== 2) return [];
-  return [{ file, line: typeof line === "number" ? line : 0, text: `${typeof ruleId === "string" ? ruleId : "parse-error"} ${String(message)}` }];
+  return [{ file, line: typeof line === "number" ? line : null, text: `${typeof ruleId === "string" ? ruleId : "parse-error"} ${String(message)}` }];
 }
 
 /** The errors in an ESLint JSON report; null when the text is not one. */
@@ -144,7 +145,7 @@ function judge(errors: readonly Finding[], isNew: (finding: Finding) => boolean,
     const ignored = old > 0 ? `; ${String(old)} pre-existing error(s) on unchanged lines ignored` : "";
     return { verdict: "pass", exitCode: 0, detail: `${PREFIX} 0 new errors in ${String(fileCount)} changed file(s)${ignored}` };
   }
-  const shown = introduced.slice(0, SHOWN).map(({ file, line, text }) => `  ${file}:${String(line)} ${text}`);
+  const shown = introduced.slice(0, SHOWN).map(({ file, line, text }) => `  ${file}:${String(line ?? 0)} ${text}`);
   if (introduced.length > SHOWN) shown.push(`  … ${String(introduced.length - SHOWN)} more`);
   return failed([`${String(introduced.length)} new error(s) on added lines`, ...shown].join("\n"));
 }
@@ -172,7 +173,7 @@ export function lintChangedFiles(input: ChangedLintInput, deps: ChangedLintDeps 
   // An error without a line (a config failure) belongs to the change when the change added lines to the file.
   return judge(errors, ({ file, line }) => {
     const lines = added.get(file) ?? new Set();
-    return newFiles.has(file) || (line === 0 ? lines.size > 0 : lines.has(line));
+    return newFiles.has(file) || (line === null ? lines.size > 0 : lines.has(line));
   }, files.length);
 }
 

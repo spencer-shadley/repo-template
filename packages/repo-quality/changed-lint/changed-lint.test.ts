@@ -143,6 +143,19 @@ void test("a git failure, an ESLint crash and a timeout never pass", () => {
   });
 });
 
+void test("an error with no line counts when the change added lines; a whole-file error at line 0 does not", () => {
+  withRepo(({ repo }) => {
+    const report = (message: object): string => JSON.stringify([{ filePath: path.join(repo, "src/a.js"), messages: [{ severity: 2, ruleId: "rule", message: "m", ...message }] }]);
+    const lint = (message: object): string => lintChangedFiles({ repoRoot: repo, changedPaths: ["src/a.js"], mergeBaseSha: "abc", budgetMs: 5000 }, {
+      runGit: () => ({ ...OK, stdout: "diff --git a/src/a.js b/src/a.js\n@@ -1,0 +2 @@\n+x" }),
+      runEslint: () => ({ ...OK, stdout: report(message) }),
+    }).verdict;
+    assert.equal(lint({}), "fail");
+    assert.equal(lint({ line: 0 }), "pass");
+    assert.equal(lint({ line: 2 }), "fail");
+  });
+});
+
 void test("addedLines reads one-line, multi-line and pure-deletion hunks per file", () => {
   const added = addedLines([
     "diff --git a/a.ts b/a.ts", "@@ -1,0 +2 @@", "+x", "@@ -9,2 +11,0 @@", "-y", "-z",

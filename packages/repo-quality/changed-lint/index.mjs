@@ -72,7 +72,7 @@ const record = (value) => (typeof value === "object" && value !== null ? Object.
 function toFinding(file, { severity, line, ruleId, message }) {
     if (severity !== 2)
         return [];
-    return [{ file, line: typeof line === "number" ? line : 0, text: `${typeof ruleId === "string" ? ruleId : "parse-error"} ${String(message)}` }];
+    return [{ file, line: typeof line === "number" ? line : null, text: `${typeof ruleId === "string" ? ruleId : "parse-error"} ${String(message)}` }];
 }
 /** The errors in an ESLint JSON report; null when the text is not one. */
 function eslintErrors(repoRoot, stdout) {
@@ -102,7 +102,7 @@ function judge(errors, isNew, fileCount) {
         const ignored = old > 0 ? `; ${String(old)} pre-existing error(s) on unchanged lines ignored` : "";
         return { verdict: "pass", exitCode: 0, detail: `${PREFIX} 0 new errors in ${String(fileCount)} changed file(s)${ignored}` };
     }
-    const shown = introduced.slice(0, SHOWN).map(({ file, line, text }) => `  ${file}:${String(line)} ${text}`);
+    const shown = introduced.slice(0, SHOWN).map(({ file, line, text }) => `  ${file}:${String(line ?? 0)} ${text}`);
     if (introduced.length > SHOWN)
         shown.push(`  … ${String(introduced.length - SHOWN)} more`);
     return failed([`${String(introduced.length)} new error(s) on added lines`, ...shown].join("\n"));
@@ -135,7 +135,7 @@ export function lintChangedFiles(input, deps = {}) {
     // An error without a line (a config failure) belongs to the change when the change added lines to the file.
     return judge(errors, ({ file, line }) => {
         const lines = added.get(file) ?? new Set();
-        return newFiles.has(file) || (line === 0 ? lines.size > 0 : lines.has(line));
+        return newFiles.has(file) || (line === null ? lines.size > 0 : lines.has(line));
     }, files.length);
 }
 /**
