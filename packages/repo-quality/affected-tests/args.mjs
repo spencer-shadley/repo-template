@@ -12,6 +12,8 @@ match can be selected.
 
   --base <ref>              diff against <ref> instead of origin/HEAD (fallback origin/master, origin/main)
   --list                    print the selection and why; run nothing
+  --gate                    for a land gate: also print one stage line per file and, on failure, the failed files,
+                            which a base-commit rerun reads back through CLI_WRAPPERS_GATE_BASE_SELECTION_FILE
   --all                     run every file the globs match (the full suite)
   --files <file>...         run exactly these test files; every later positional is a file
   --node-arg <flag>         forward <flag> to every \`node --test\` child (repeatable; --node-arg=<flag> also works)
@@ -37,7 +39,7 @@ export function toRunPath(file, runMap) {
     return `${runMap.to}${file.slice(runMap.from.length)}`.replace(/\.([cm]?)tsx?$/, ".$1js");
 }
 const VALUE_FLAGS = new Set(["--base", "--node-arg", "--run-map", "--timeout-seconds"]);
-const SWITCHES = new Set(["--list", "--all", "--files", "--help", "-h"]);
+const SWITCHES = new Set(["--list", "--gate", "--all", "--files", "--help", "-h"]);
 function applyValue(options, flag, value) {
     if (flag === "--base")
         options.baseRef = value;
@@ -55,6 +57,8 @@ function applyValue(options, flag, value) {
 function applySwitch(options, flag) {
     if (flag === "--list")
         options.list = true;
+    else if (flag === "--gate")
+        options.gate = true;
     else if (flag === "--all")
         options.all = true;
     else if (flag === "--files")
@@ -89,7 +93,7 @@ function consume(options, argv, index) {
 export function parseAffectedArgs(argv) {
     const options = {
         patterns: [], files: null, baseRef: null, nodeArgs: [], runMap: null,
-        list: false, all: false, help: false, timeoutSeconds: DEFAULT_FILE_TIMEOUT_SECONDS,
+        list: false, gate: false, all: false, help: false, timeoutSeconds: DEFAULT_FILE_TIMEOUT_SECONDS,
     };
     for (let index = 0; index < argv.length; index += 1)
         index = consume(options, argv, index);

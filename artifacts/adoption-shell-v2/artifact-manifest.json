@@ -1333,15 +1333,15 @@
       "path": "docs/QUALITY-LINT.md",
       "kind": "file",
       "mode": "100644",
-      "sha256": "0bd7cd1d428cd549561cb492c22bff8fb65bf9d51d8a58ba2d386735d609425c",
-      "bytes": 25069
+      "sha256": "187c63b073a40e8647abfb9b233bc95ecd2282ac6e2cbadfd0f7d9e5c1b886cd",
+      "bytes": 25713
     },
     {
       "path": "eslint.config.ts",
       "kind": "file",
       "mode": "100644",
-      "sha256": "df98e36b095cd7af28437ecd567b4844cc5b0054ccbebea2f89cdd6d6c408b90",
-      "bytes": 4616
+      "sha256": "37b9d8a086258f1eb5639d838edb824f96f1c30b38409010f9f0d7d9cbec4ffa",
+      "bytes": 4629
     },
     {
       "path": "local-ci.json",
@@ -1556,5 +1556,5 @@
       "bytes": 431
     }
   ],
-  "manifestDigest": "f753f11c830a0b88f2827e794f8476aa2b157883cb3999d4178a8d55384df00c"
+  "manifestDigest": "529601c360e716609f2334b8ad78e35b07d3da4aea8d3daed9904b7322bf6401"
 }

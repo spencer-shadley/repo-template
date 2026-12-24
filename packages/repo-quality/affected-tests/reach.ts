@@ -15,8 +15,8 @@ export interface Dependent {
   readonly edge: ModuleEdge;
 }
 
-/** The edges reach selects by: the changed file itself, an import chain, or an upstream package import. */
-export type ReachEdge = "changed" | "import" | "package";
+/** The edges reach selects by: the changed file itself or an import chain. */
+export type ReachEdge = "changed" | "import";
 
 type Select = (file: string, edge: ReachEdge, from: string) => void;
 

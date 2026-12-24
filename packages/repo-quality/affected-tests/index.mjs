@@ -11,4 +11,4 @@ export * from "./select.mjs";
 export { parseImportSpecifiers, parseModuleEdges, resolveImportCandidates } from "./imports.mjs";
 export { DEFAULT_FILE_TIMEOUT_SECONDS, FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, parseRunMap, toRunPath, UsageError } from "./args.mjs";
 export { collectChangedPaths, defaultBaseRef, parsePorcelainZ, workingTreeFiles } from "./git.mjs";
-export { expandUniverse, main, planAffectedRun, runTestFiles } from "./run.mjs";
+export { expandUniverse, main, planAffectedRun, runTestFiles, testWidth } from "./run.mjs";

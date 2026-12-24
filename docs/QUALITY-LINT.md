@@ -87,7 +87,17 @@ as the universe, and keep the whole suite under `test:all` for the gate.
   universe `"dist/tests/**/*.test.js"`, a change selecting `tests/a.test.ts` runs `dist/tests/a.test.js`.
 - Selection only picks `*.test.*` and `*.selfcheck.*` files; `--all` runs everything the globs match.
 
+- `--gate` is for a land-gate command that runs the affected tests directly. It adds one stage line per file and
+  the failed files, so the gate can tell a test that already fails at the base commit from one the change broke.
+
 The merge gate (`verify`) must call `test:all`, never `test`, so it still runs the full suite.
+
+## Lint only what a change added
+
+`node ./node_modules/@spencer-shadley/repo-quality/changed-lint.mjs [--base <ref>] <changed path>...`
+(bin `fleet-lint-changed`) runs the repository's ESLint on the changed files and fails only for errors on
+lines the change added. Exit 2 or 124 means it could not read the diff or ran out of time, not that lint failed.
+Use it as a `local-ci.json` command with `{{changedPaths}}`.
 
 ## Knip (required for TypeScript/JavaScript repos)
 

@@ -11,5 +11,5 @@ export type { ModuleEdge } from "./imports.ts";
 export { DEFAULT_FILE_TIMEOUT_SECONDS, FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, parseRunMap, toRunPath, UsageError } from "./args.ts";
 export type { AffectedRunOptions, RunMap } from "./args.ts";
 export { collectChangedPaths, defaultBaseRef, parsePorcelainZ, workingTreeFiles } from "./git.ts";
-export { expandUniverse, main, planAffectedRun, runTestFiles } from "./run.ts";
+export { expandUniverse, main, planAffectedRun, runTestFiles, testWidth } from "./run.ts";
 export type { PlannedFile } from "./run.ts";

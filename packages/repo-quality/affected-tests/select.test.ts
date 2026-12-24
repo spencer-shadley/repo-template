@@ -6,14 +6,13 @@ import path from "node:path";
 import test from "node:test";
 import { parseModuleEdges } from "./imports.ts";
 import { topLevelSideEffectFree } from "./purity.ts";
-import { changedScriptText, selectAffectedTests, type UpstreamInput } from "./select.ts";
+import { changedScriptText, selectAffectedTests } from "./select.ts";
 
 /** Selects for `changedPaths`; the base revision is `base`, or the same text as now (a change to function bodies). */
-function select(changedPaths: string[], contents: Record<string, string>, changedScripts: string[] = [], upstream?: UpstreamInput, base = contents) {
+function select(changedPaths: string[], contents: Record<string, string>, changedScripts: string[] = [], base = contents) {
   return selectAffectedTests({
     changedPaths,
     files: Object.keys(contents).filter((file) => !file.startsWith("node_modules/")),
-    ...(upstream ? { upstream } : {}),
     readFile: (file) => {
       const text = contents[file];
       if (text === undefined) throw new Error(`missing ${file}`);
@@ -54,62 +53,23 @@ void test("selects tests that import the changed file through any chain", () => 
   assert.deepEqual(selection.reasons["src/mid.test.ts"], { edge: "import", from: "src/core.ts" });
 });
 
-void test("a trace map adds the runnables only runtime saw, after every static edge", () => {
-  const contents: Record<string, string> = {
-    "docs/guide.md": "# guide",
-    "src/core.ts": "export const core = 1;",
-    "src/core.test.ts": 'import { core } from "./core.ts";',
-    "tools/corpus-scan.test.ts": 'execFileSync("git", ["ls-files"]);',
+void test("code#17722: an empty type re-export selects the marking file's direct tests, not everything past it", () => {
+  const files = {
+    "registry.ts": 'export interface Entry { id: string } export const entries: Entry[] = [{ id: "new" }];',
+    "src/reader.ts": 'import { entries } from "../registry.ts"; export const read = () => entries;',
+    "reader.test.ts": 'import { read } from "./src/reader.ts";',
+    "facade.ts": 'export type {} from "./src/reader.js"; export const other = 1;',
+    "facade.test.ts": 'import { other } from "./facade.ts";',
+    "shared.ts": 'import { other } from "./facade.ts"; export const shared = other;',
+    "shared.test.ts": 'import { shared } from "./shared.ts";',
+    "typed.ts": 'export type { Entry } from "./registry.ts"; export const typed = 1;',
+    "typed.test.ts": 'import { typed } from "./typed.ts";',
   };
-  const traceMap = new Map([
-    ["docs/guide.md", ["tools/corpus-scan.test.ts", "tools/deleted.test.ts"]],
-    ["src/core.ts", ["src/core.test.ts", "tools/corpus-scan.test.ts"]],
-  ]);
-  const selection = selectAffectedTests({
-    changedPaths: ["docs/guide.md", "src/core.ts"],
-    files: Object.keys(contents),
-    readFile: (file) => contents[file] as string,
-    traceMap,
-  });
-  assert.deepEqual(selection.tests, ["src/core.test.ts", "tools/corpus-scan.test.ts"]);
-  assert.deepEqual(selection.reasons["src/core.test.ts"], { edge: "import", from: "src/core.ts" });
-  assert.deepEqual(selection.reasons["tools/corpus-scan.test.ts"], { edge: "trace", from: "docs/guide.md" });
-  assert.deepEqual(select(["docs/guide.md"], contents).tests, [], "without a map the static edges alone miss the scanner");
-  const whole = selectAffectedTests({
-    changedPaths: [],
-    files: Object.keys(contents),
-    readFile: (file) => contents[file] as string,
-    upstream: { packages: ["@x/pkg"], listFiles: () => [], changedPackages: ["@x/pkg"] },
-    traceMap: new Map([["node_modules/@x/pkg/bin/run.js", ["tools/corpus-scan.test.ts"]], ["node_modules/@x/pkg-other/a.js", ["src/core.test.ts"]]]),
-  });
-  assert.deepEqual(whole.tests, ["tools/corpus-scan.test.ts"], "a whole-package change unions what the map saw load that package, not a prefix-sharing one");
-});
-
-void test("code#14475: a scanner that listed a directory is selected when an entry there is added or removed, not edited", () => {
-  const base = ["skills/a/SKILL.md", "skills/b/SKILL.md", "tools/skills-scan.test.ts", "tools/top-scan.test.ts"];
-  const baseEntries = new Set([...base, "skills", "skills/a", "skills/b", "tools"]);
-  const traceMap = new Map([["skills/", ["tools/skills-scan.test.ts"]], ["skills/a/", ["tools/top-scan.test.ts"]]]);
-  const run = (changedPaths: string[], files: string[], inBase: ((file: string) => boolean) | null = (file) => baseEntries.has(file)) => selectAffectedTests({
-    changedPaths, files, readFile: () => "", traceMap, ...(inBase ? { inBase } : {}),
-  }).tests;
-  assert.deepEqual(run(["skills/a/new.md"], [...base, "skills/a/new.md"]), ["tools/top-scan.test.ts"], "an added file changes its directory's listing");
-  assert.deepEqual(run(["skills/c/SKILL.md"], [...base, "skills/c/SKILL.md"]), ["tools/skills-scan.test.ts"], "a new directory changes its parent's listing");
-  assert.deepEqual(run(["skills/b/SKILL.md"], base.filter((file) => file !== "skills/b/SKILL.md")), ["tools/skills-scan.test.ts"], "removing a directory's last file changes its parent's listing");
-  assert.deepEqual(run(["skills/a/SKILL.md"], base), [], "an edit leaves every listing as it was");
-  assert.deepEqual(run(["skills/a/SKILL.md"], base, null), ["tools/top-scan.test.ts"], "without the base tree, a changed path may have changed only its own directory's listing");
-});
-
-void test("code#14475: a scanner that listed a directory recursively is selected when an entry anywhere under it is added or removed", () => {
-  const base = ["skills/a/refs/one.md", "tools/deep-scan.test.ts"];
-  const baseEntries = new Set([...base, "skills", "skills/a", "skills/a/refs", "tools"]);
-  const traceMap = new Map([["skills/**", ["tools/deep-scan.test.ts"]]]);
-  const run = (changedPaths: string[], files: string[]) => selectAffectedTests({
-    changedPaths, files, readFile: () => "", traceMap, inBase: (file) => baseEntries.has(file),
-  }).tests;
-  assert.deepEqual(run(["skills/a/refs/two.md"], [...base, "skills/a/refs/two.md"]), ["tools/deep-scan.test.ts"], "an added file two levels down");
-  assert.deepEqual(run(["skills/a/refs/one.md"], ["tools/deep-scan.test.ts"]), ["tools/deep-scan.test.ts"], "a removed file");
-  assert.deepEqual(run(["skills/a/refs/one.md"], base), [], "an edit");
-  assert.deepEqual(run(["docs/new.md"], [...base, "docs/new.md"]), [], "an addition outside the listed tree");
+  const selection = select(["registry.ts"], files);
+  assert.deepEqual(selection.tests, ["facade.test.ts", "reader.test.ts"]);
+  assert.equal(selection.reasons["facade.test.ts"]?.edge, "literal");
+  assert.deepEqual(select(["registry.ts"], { "registry.ts": files["registry.ts"], "template.test.ts": `const text = \`\nexport type {} from "./\${(await import("./registry.ts")).entries}"\n\`;` }).tests,
+    ["template.test.ts"], "an import() inside template text is still a load");
 });
 
 void test("a changed test or selfcheck selects itself", () => {
@@ -225,63 +185,6 @@ void test("a test naming a directory is selected by changes under it", () => {
   });
   assert.deepEqual(selection.tests, ["tests/route-docs.test.ts"]);
   assert.equal(selection.reasons["tests/route-docs.test.ts"]?.edge, "directory");
-});
-
-function upstreamFixture(): { contents: Record<string, string>; upstream: (changedPackages?: string[]) => UpstreamInput } {
-  const contents: Record<string, string> = {
-    "node_modules/up/package.json": JSON.stringify({ exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" }, "./gate": "./dist/gate/index.js", "./types": "./src/types.ts" } }),
-    "node_modules/up/dist/index.js": 'export * from "./core.js";',
-    "node_modules/up/dist/core.js": "",
-    "node_modules/up/dist/gate/index.js": 'import "../shared.js";',
-    "node_modules/up/dist/shared.js": "",
-    "node_modules/up/src/types.ts": "",
-    "node_modules/down/package.json": JSON.stringify({ exports: { ".": "./index.js" } }),
-    "node_modules/down/index.js": 'import { gate } from "up/gate";',
-    "node_modules/runner/package.json": "{}",
-    "node_modules/runner/preload.ts": 'import "./env.ts";',
-    "node_modules/runner/env.ts": "",
-    "node_modules/runner/lint.ts": "",
-    "src/root.test.ts": 'import { core } from "up";',
-    "src/lib.ts": 'import { gate } from "up/gate";',
-    "src/lib.test.ts": 'import "./lib.ts";',
-    "src/types.test.ts": 'import type { T } from "up/types";',
-    "src/down.test.ts": 'import "down";',
-    "src/none.selfcheck.ts": "",
-  };
-  return {
-    contents,
-    upstream: (changedPackages = []) => ({
-      packages: ["up", "down", "runner"],
-      changedPackages,
-      listFiles: (name) => Object.keys(contents).filter((file) => file.startsWith(`node_modules/${name}/`)),
-      runnerPreloads: ["node_modules/runner/preload.ts"],
-    }),
-  };
-}
-
-void test("an upstream file selects importers of the subpaths that load it, through other internal packages", () => {
-  const { contents, upstream } = upstreamFixture();
-  const gate = select(["node_modules/up/dist/shared.js"], contents, [], upstream());
-  assert.deepEqual(gate.tests, ["src/down.test.ts", "src/lib.test.ts"]);
-  assert.deepEqual(gate.reasons["src/lib.test.ts"], { edge: "import", from: "up/gate" });
-  assert.deepEqual(select(["node_modules/up/dist/core.js"], contents, [], upstream()).tests, ["src/root.test.ts"]);
-});
-
-void test("a whole upstream package selects every value importer, never type-only ones", () => {
-  const { contents, upstream } = upstreamFixture();
-  const selection = select([], contents, [], upstream(["up"]));
-  assert.deepEqual(selection.tests, ["src/down.test.ts", "src/lib.test.ts", "src/root.test.ts"]);
-  assert.equal(selection.reasons["src/root.test.ts"]?.edge, "package");
-});
-
-void test("a change the runner preload loads selects every test and selfcheck; other files of its package do not", () => {
-  const { contents, upstream } = upstreamFixture();
-  const preload = select(["node_modules/runner/env.ts"], contents, [], upstream());
-  assert.deepEqual(preload.tests, ["src/down.test.ts", "src/lib.test.ts", "src/root.test.ts", "src/types.test.ts"]);
-  assert.equal(preload.reasons["src/types.test.ts"]?.edge, "runner");
-  assert.deepEqual(preload.selfchecks, ["src/none.selfcheck.ts"]);
-  assert.equal(preload.reasons["src/none.selfcheck.ts"]?.edge, "runner");
-  assert.deepEqual(select(["node_modules/runner/lint.ts"], contents, [], upstream()).tests, []);
 });
 
 // repo-template#589: type-only syntax, barrels, escaped namespaces and loose path matches no longer drag in unrelated tests.
@@ -424,7 +327,7 @@ void test("every test that fails at runtime after a change is selected: barrel l
   assert.ok(!selected.has("test/hub-other.test.ts"), "importers of a barrel's other names stay out when loading the change runs nothing");
   const declarations = { ...files, "src/changed.ts": "export interface Config { a: number }\nexport const changed = 2;" };
   assert.deepEqual(select(["src/changed.ts"], declarations).tests, ["test/consumer.test.ts"], "a side-effect-free change reaches only what loads it directly or uses its names");
-  assert.ok(select(["src/changed.ts"], declarations, [], undefined, {}).tests.includes("test/consumer.test.ts"), "a new file has no base effect to lose");
+  assert.ok(select(["src/changed.ts"], declarations, [], {}).tests.includes("test/consumer.test.ts"), "a new file has no base effect to lose");
 });
 
 void test("a barrel's other importers are selected when loading the change throws, lost an effect, or stops linking", () => {
@@ -442,7 +345,7 @@ void test("a barrel's other importers are selected when loading the change throw
   assert.deepEqual(failingTests(before), []);
   for (const after of cases) {
     assert.deepEqual(failingTests(after), ["test/barrel-other.test.ts"], after["src/changed.ts"]);
-    assert.ok(select(["src/changed.ts"], after, [], undefined, before).tests.includes("test/barrel-other.test.ts"), after["src/changed.ts"]);
+    assert.ok(select(["src/changed.ts"], after, [], before).tests.includes("test/barrel-other.test.ts"), after["src/changed.ts"]);
   }
 });
 
@@ -481,7 +384,7 @@ void test("name pruning retains runtime failures through evaluation, linking and
     const head = { ...base, [leaf]: change };
     assert.deepEqual(failingTests(base), [], change);
     assert.deepEqual(failingTests(head), [consumer], change);
-    assert.ok(select([leaf], head, [], undefined, base).tests.includes(consumer), change);
+    assert.ok(select([leaf], head, [], base).tests.includes(consumer), change);
   }
 });
 
@@ -511,8 +414,8 @@ void test("a change Node refuses to compile is reached by evaluation: duplicate 
   for (const change of changes) {
     const head = { ...base, [leaf]: change };
     assert.deepEqual(failingTests(head), [consumer], change);
-    if (!select([leaf], head, [], undefined, base).tests.includes(consumer)) missed.push(`head: ${change}`);
-    if (!select([leaf], base, [], undefined, head).tests.includes(consumer)) missed.push(`base: ${change}`);
+    if (!select([leaf], head, [], base).tests.includes(consumer)) missed.push(`head: ${change}`);
+    if (!select([leaf], base, [], head).tests.includes(consumer)) missed.push(`base: ${change}`);
   }
   assert.deepEqual(missed, []);
   assert.ok(!select([leaf], base).tests.includes(consumer), "a change Node compiles at both revisions still prunes by name");

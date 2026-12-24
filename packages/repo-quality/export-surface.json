@@ -1,5 +1,5 @@
 {
-  "packageVersion": "1.12.3",
+  "packageVersion": "1.13.0",
   "typeExports": [
     "DEFAULT_FLEET_GLOBALS",
     "DEFAULT_FLEET_IGNORES",
@@ -22,6 +22,8 @@
     "./affected-tests",
     "./affected-tests.mjs",
     "./affected-tests/select",
+    "./changed-lint",
+    "./changed-lint.mjs",
     "./default-branch-guard",
     "./default-branch-guard.mjs",
     "./docs-only-gate",
