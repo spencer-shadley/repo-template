@@ -51,11 +51,14 @@ function lintablePaths(repoRoot, changedPaths) {
 export function addedLines(diff) {
     const added = new Map();
     let lines = new Set();
+    let previous = "";
     for (const line of diff.split(/\r?\n/)) {
-        const file = /^diff --git "?a\/.* "?b\/(.+?)"?$/.exec(line)?.[1];
-        if (file !== undefined) {
+        // Git ends a name holding a space with a tab, and quotes a name holding a quote or a backslash.
+        const [, quote, name] = (previous.startsWith("--- ") && /^\+\+\+ ("?)b\/(.+?)\1\t?$/.exec(line)) || [];
+        previous = line;
+        if (name !== undefined) {
             lines = new Set();
-            added.set(file, lines);
+            added.set(quote ? name.replaceAll(/\\(.)/g, "$1") : name, lines);
             continue;
         }
         const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
@@ -118,7 +121,7 @@ export function lintChangedFiles(input, deps = {}) {
     const runGit = deps.runGit ?? defaultGit;
     const untracked = runGit(repoRoot, ["ls-files", "-z", "--others", "--", ...files], budgetMs);
     const diff = untracked.ok
-        ? runGit(repoRoot, ["-c", "core.quotePath=false", "diff", "-U0", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", input.mergeBaseSha, "--", ...files], budgetMs)
+        ? runGit(repoRoot, ["-c", "core.quotePath=false", "diff", "-U0", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", input.mergeBaseSha, "--", ...files], budgetMs)
         : untracked;
     if (diff.timedOut)
         return outOfTime(budgetMs);

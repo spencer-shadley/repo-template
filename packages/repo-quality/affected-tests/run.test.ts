@@ -253,6 +253,20 @@ void test("cli --gate: edited tests run first, and the base rerun runs exactly t
   });
 });
 
+void test("cli --gate: what a test process prints to stderr as it exits never splits its report from its stage line", () => {
+  withRepo(({ root, env, clone }) => {
+    write(clone, "src/other.test.ts", 'import test from "node:test";\nvoid test("edited", () => { throw new Error("boom"); });\n');
+    // A second reporter that prints a note after the run, as Code's test ledger does when it cannot publish.
+    write(root, "ledger.mjs", 'export default async function* (events) { for await (const _ of events); await new Promise((done) => setTimeout(done, 500)); process.stderr.write("late note\\n"); yield ""; }\n');
+    const reporters = ["spec", pathToFileURL(path.join(root, "ledger.mjs")).href].flatMap((name) => [`--node-arg=--test-reporter=${name}`, "--node-arg=--test-reporter-destination=stdout"]);
+    const { out } = cli(clone, env, ["src/*.test.ts", "--gate", ...reporters]);
+    const report = /failing tests:([\s\S]*?)@@AO_LAND_GATE_STAGE@@/.exec(out)?.[1] ?? "";
+    assert.match(report, /boom/);
+    assert.doesNotMatch(report, /late note/);
+    assert.match(out, /late note/, "stderr is still shown");
+  });
+});
+
 void test("cli: a package directory selects from its own universe with an explicit --base", () => {
   withRepo(({ env, clone }) => {
     mustGit(clone, env, ["switch", "-c", "feature"]);

@@ -67,6 +67,7 @@ void test("cli: an error on an added line fails; the same error on an old line, 
     assert.match(clean.out, /^changed-source-eslint: 0 new errors in 1 changed file\(s\); 1 pre-existing error\(s\) on unchanged lines ignored/);
     write("src/a.js", "debugger;\nexport const a = 1;\ndebugger;\n");
     git("commit", "-am", "add a debugger");
+    git("config", "color.ui", "always");
     const refused = lint("src/a.js");
     assert.equal(refused.status, 1, refused.out);
     assert.match(refused.out, /^changed-source-eslint: 1 new error\(s\) on added lines\n {2}src\/a\.js:3 no-debugger /);
@@ -75,12 +76,16 @@ void test("cli: an error on an added line fails; the same error on an old line, 
 
 void test("cli: every line of a new file counts, committed or untracked, whatever its name", () => {
   withRepo(({ git, write, lint }) => {
-    write("src/café b.js", "debugger;\n");
+    // Windows cannot hold a quote in a file name.
+    const names = ["src/café b.js", "src/a b/c.js", ...(process.platform === "win32" ? [] : ['src/q"x.js'])];
+    for (const name of names) write(name, "debugger;\n");
     git("add", ".");
-    git("commit", "-m", "new file");
-    const committed = lint("src/café b.js");
-    assert.equal(committed.status, 1, committed.out);
-    assert.match(committed.out, /src\/café b\.js:1 no-debugger/);
+    git("commit", "-m", "new files");
+    for (const name of names) {
+      const committed = lint(name);
+      assert.equal(committed.status, 1, `${name}: ${committed.out}`);
+      assert.ok(committed.out.includes(`${name}:1 no-debugger`), committed.out);
+    }
     write("src/lóose.js", "debugger;\n");
     const untracked = lint("src/lóose.js");
     assert.equal(untracked.status, 1, untracked.out);
@@ -147,7 +152,7 @@ void test("an error with no line counts when the change added lines; a whole-fil
   withRepo(({ repo }) => {
     const report = (message: object): string => JSON.stringify([{ filePath: path.join(repo, "src/a.js"), messages: [{ severity: 2, ruleId: "rule", message: "m", ...message }] }]);
     const lint = (message: object): string => lintChangedFiles({ repoRoot: repo, changedPaths: ["src/a.js"], mergeBaseSha: "abc", budgetMs: 5000 }, {
-      runGit: () => ({ ...OK, stdout: "diff --git a/src/a.js b/src/a.js\n@@ -1,0 +2 @@\n+x" }),
+      runGit: () => ({ ...OK, stdout: "--- a/src/a.js\n+++ b/src/a.js\n@@ -1,0 +2 @@\n+x" }),
       runEslint: () => ({ ...OK, stdout: report(message) }),
     }).verdict;
     assert.equal(lint({}), "fail");
@@ -158,8 +163,8 @@ void test("an error with no line counts when the change added lines; a whole-fil
 
 void test("addedLines reads one-line, multi-line and pure-deletion hunks per file", () => {
   const added = addedLines([
-    "diff --git a/a.ts b/a.ts", "@@ -1,0 +2 @@", "+x", "@@ -9,2 +11,0 @@", "-y", "-z",
-    "diff --git a/b.ts b/b.ts", "@@ -0,0 +1,2 @@", "+const a = 1;", "+const b = 2;",
+    "diff --git a/a.ts b/a.ts", "--- a/a.ts", "+++ b/a.ts", "@@ -1,0 +2 @@", "+x", "@@ -9,2 +11,0 @@", "-y", "-z",
+    "diff --git a/b.ts b/b.ts", "--- /dev/null", "+++ b/b.ts", "@@ -0,0 +1,2 @@", "+const a = 1;", "+const b = 2;",
   ].join("\n"));
   assert.deepEqual([...added].map(([file, lines]) => [file, [...lines]]), [["a.ts", [2]], ["b.ts", [1, 2]]]);
 });
