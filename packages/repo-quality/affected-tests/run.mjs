@@ -94,8 +94,10 @@ function runOne(file, options, cwd) {
         });
         liveChildren.add(child);
         const output = [];
+        // The gate reads a file's test report up to its stage line, so stderr (a reporter's exit note) must not follow it.
+        const errors = options.gate ? [] : output;
         child.stdout.on("data", (chunk) => output.push(chunk));
-        child.stderr.on("data", (chunk) => output.push(chunk));
+        child.stderr.on("data", (chunk) => errors.push(chunk));
         let note = "";
         let settled = false;
         const timer = setTimeout(() => {
@@ -111,6 +113,8 @@ function runOne(file, options, cwd) {
             const passed = code === 0 && note === "" && error === undefined;
             const seconds = ((Date.now() - started) / 1000).toFixed(1);
             process.stdout.write(`\n${PREFIX} ${passed ? "PASS" : "FAIL"} ${file} (${seconds}s)${note}${error ? ` ${error.message}` : ""}\n`);
+            if (errors !== output)
+                process.stdout.write(Buffer.concat(errors));
             process.stdout.write(Buffer.concat(output));
             if (options.gate)
                 process.stdout.write(stageLine(file, passed, code !== null && note === "" && error === undefined));
