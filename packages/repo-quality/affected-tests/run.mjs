@@ -57,6 +57,15 @@ export function planAffectedRun(selection, universe, prefix, runMap) {
     return [...planned].map(([file, reason]) => ({ file, reason }))
         .toSorted((left, right) => rank(left) - rank(right) || compareStrings(left.file, right.file));
 }
+function couldNotExecuteReason(timedOut, signal, error) {
+    if (timedOut)
+        return "timeout";
+    if (error) {
+        const code = "code" in error && typeof error.code === "string" && error.code !== "" ? error.code : undefined;
+        return code ? `spawn-error:${code}` : "spawn-error";
+    }
+    return signal ? `signal:${signal}` : "unterminated";
+}
 const TEMP_KEYS = new Set(["TEMP", "TMP", "TMPDIR"]);
 /**
  * The environment each child runs in. NODE_TEST_CONTEXT marks a process as a child of a running `node --test`; a
@@ -111,12 +120,14 @@ function runOne(file, options, cwd) {
         child.stdout.on("data", (chunk) => output.push(chunk));
         child.stderr.on("data", (chunk) => errors.push(chunk));
         let note = "";
+        let timedOut = false;
         let settled = false;
         const timer = setTimeout(() => {
+            timedOut = true;
             note = ` timed out after ${String(options.timeoutSeconds)}s`;
             killTree(child);
         }, options.timeoutSeconds * 1000);
-        const finish = (code, error) => {
+        const finish = (code, signal, error) => {
             if (settled)
                 return;
             settled = true;
@@ -128,21 +139,29 @@ function runOne(file, options, cwd) {
             catch {
                 // A file a surviving grandchild still holds keeps the root, marked retained, for the temp janitor.
             }
-            const passed = code === 0 && note === "" && error === undefined;
-            const seconds = ((Date.now() - started) / 1000).toFixed(1);
+            const durationMs = Date.now() - started;
+            const executed = code !== null && !timedOut && error === undefined;
+            const passed = executed && code === 0;
+            const reason = executed ? undefined : couldNotExecuteReason(timedOut, signal, error);
+            const seconds = (durationMs / 1000).toFixed(1);
             process.stdout.write(`\n${PREFIX} ${passed ? "PASS" : "FAIL"} ${file} (${seconds}s)${note}${error ? ` ${error.message}` : ""}\n`);
             if (errors !== output)
                 process.stdout.write(Buffer.concat(errors));
             process.stdout.write(Buffer.concat(output));
-            if (options.gate)
-                process.stdout.write(stageLine(file, passed, code !== null && note === "" && error === undefined));
-            resolve({ file, passed });
+            if (options.gate) {
+                process.stdout.write(stageLine(file, passed, executed, {
+                    ...(reason ? { reason } : {}),
+                    durationMs,
+                    ...(timedOut ? { budgetSeconds: options.timeoutSeconds } : {}),
+                }));
+            }
+            resolve({ file, passed, executed, ...(reason ? { reason } : {}) });
         };
         child.once("error", (error) => {
-            finish(null, error);
+            finish(null, null, error);
         });
-        child.once("close", (code) => {
-            finish(code);
+        child.once("close", (code, signal) => {
+            finish(code, signal);
         });
     });
 }
@@ -183,13 +202,19 @@ export async function runTestFiles(files, options, cwd) {
     return results.toSorted((left, right) => compareStrings(left.file, right.file));
 }
 function summarize(results, gate) {
-    const failed = results.filter((result) => !result.passed).map((result) => result.file);
-    process.stdout.write(`\n${PREFIX} ${String(results.length - failed.length)} passed, ${String(failed.length)} failed (${String(results.length)} file(s))\n`);
+    const failed = results.filter((result) => result.executed && !result.passed).map((result) => result.file);
+    const unexecuted = results.filter((result) => !result.executed);
+    const passed = results.length - failed.length - unexecuted.length;
+    const unexecutedSummary = unexecuted.length > 0 ? `, ${String(unexecuted.length)} could not execute` : "";
+    process.stdout.write(`\n${PREFIX} ${String(passed)} passed, ${String(failed.length)} failed${unexecutedSummary} (${String(results.length)} file(s))\n`);
     for (const file of failed)
         process.stdout.write(`${PREFIX} failed: ${file}\n`);
+    for (const result of unexecuted)
+        process.stdout.write(`${PREFIX} could-not-execute: ${result.file}${result.reason ? ` (${result.reason})` : ""}\n`);
+    // Only measured failures belong in the base-rerun selection; unexecuted files have no failure verdict to compare at the base commit.
     if (gate && failed.length > 0)
         process.stdout.write(selectionLine(failed));
-    return failed.length === 0 ? 0 : 1;
+    return failed.length === 0 && unexecuted.length === 0 ? 0 : 1;
 }
 function relativeTo(root, cwd) {
     const relative = normalizeRepoPath(path.relative(realpathSync(root), realpathSync(cwd)));

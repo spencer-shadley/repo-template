@@ -8,10 +8,23 @@ import { normalizeRepoPath } from "./select.ts";
 
 const SCHEMA = "fleet-test-affected.failed-files.v1";
 
+export interface StageDetail {
+  /** Machine-readable cause when `finished` is false (`"timeout"` matches cli-wrappers' TIMEOUT_REASON). */
+  readonly reason?: string;
+  readonly durationMs?: number;
+  readonly budgetSeconds?: number;
+}
+
 /** `finished`: the file ran to an exit code, so a failure is its tests' verdict rather than a kill or a spawn error. */
-export function stageLine(file: string, passed: boolean, finished: boolean): string {
+export function stageLine(file: string, passed: boolean, finished: boolean, detail: StageDetail = {}): string {
   const verdict = passed ? "pass" : finished ? "fail" : "could-not-execute";
-  return `@@AO_LAND_GATE_STAGE@@${JSON.stringify({ stageId: `affected:${file}`, verdict, artifacts: [file] })}\n`;
+  const payload: Record<string, unknown> = { stageId: `affected:${file}`, verdict, artifacts: [file] };
+  if (verdict === "could-not-execute") {
+    if (detail.reason) payload["reason"] = detail.reason;
+    if (detail.durationMs !== undefined) payload["durationMs"] = detail.durationMs;
+    if (detail.budgetSeconds !== undefined) payload["budgetSeconds"] = detail.budgetSeconds;
+  }
+  return `@@AO_LAND_GATE_STAGE@@${JSON.stringify(payload)}\n`;
 }
 
 export function selectionLine(failed: readonly string[]): string {
