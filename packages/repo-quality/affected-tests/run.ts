@@ -7,8 +7,8 @@
  * selector (select.ts); each selected file runs as its own `node --test <file>` child.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { availableParallelism } from "node:os";
+import { globSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError, type AffectedRunOptions, type RunMap } from "./args.ts";
 import { baseRerunFiles, selectionLine, stageLine } from "./gate.ts";
@@ -65,13 +65,20 @@ interface FileResult {
   readonly passed: boolean;
 }
 
+const TEMP_KEYS = new Set(["TEMP", "TMP", "TMPDIR"]);
+
 /**
  * The environment each child runs in. NODE_TEST_CONTEXT marks a process as a child of a running `node --test`; a
  * child that inherits it skips its files and exits 0, so a run started from inside a test would pass vacuously.
+ * Every temp key points at the child's own root, which is removed when the child ends, so a test that never removes
+ * its `mkdtemp` directory leaves nothing in the shared temp directory, wherever the run was started (code#13858).
+ * Case variants are replaced so Windows' `Temp` cannot shadow the root.
  */
-function childEnv(): NodeJS.ProcessEnv {
+function childEnv(tempRoot: string): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env["NODE_TEST_CONTEXT"];
+  for (const key of Object.keys(env)) if (TEMP_KEYS.has(key.toUpperCase())) delete env[key];
+  for (const key of TEMP_KEYS) env[key] = tempRoot;
   return env;
 }
 
@@ -99,8 +106,10 @@ function killTree(child: ChildProcess): void {
 function runOne(file: string, options: AffectedRunOptions, cwd: string): Promise<FileResult> {
   return new Promise((resolve) => {
     const started = Date.now();
+    // A killed runner leaves a `fleet-hermetic-test-` root, a prefix Workspace Lifecycle's temp janitor reclaims.
+    const tempRoot = mkdtempSync(path.join(tmpdir(), "fleet-hermetic-test-"));
     const child = spawn(process.execPath, [...options.nodeArgs, "--test", file], {
-      cwd, env: childEnv(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
+      cwd, env: childEnv(tempRoot), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
     });
     liveChildren.add(child);
     const output: Buffer[] = [];
@@ -119,6 +128,11 @@ function runOne(file: string, options: AffectedRunOptions, cwd: string): Promise
       settled = true;
       liveChildren.delete(child);
       clearTimeout(timer);
+      try {
+        rmSync(tempRoot, { recursive: true, force: true, maxRetries: 3 });
+      } catch {
+        // A file a surviving grandchild still holds keeps the root for the temp janitor.
+      }
       const passed = code === 0 && note === "" && error === undefined;
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       process.stdout.write(`\n${PREFIX} ${passed ? "PASS" : "FAIL"} ${file} (${seconds}s)${note}${error ? ` ${error.message}` : ""}\n`);
