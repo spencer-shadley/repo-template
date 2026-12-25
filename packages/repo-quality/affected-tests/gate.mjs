@@ -9,9 +9,18 @@ import { readFileSync } from "node:fs";
 import { normalizeRepoPath } from "./select.mjs";
 const SCHEMA = "fleet-test-affected.failed-files.v1";
 /** `finished`: the file ran to an exit code, so a failure is its tests' verdict rather than a kill or a spawn error. */
-export function stageLine(file, passed, finished) {
+export function stageLine(file, passed, finished, detail = {}) {
     const verdict = passed ? "pass" : finished ? "fail" : "could-not-execute";
-    return `@@AO_LAND_GATE_STAGE@@${JSON.stringify({ stageId: `affected:${file}`, verdict, artifacts: [file] })}\n`;
+    const payload = { stageId: `affected:${file}`, verdict, artifacts: [file] };
+    if (verdict === "could-not-execute") {
+        if (detail.reason)
+            payload["reason"] = detail.reason;
+        if (detail.durationMs !== undefined)
+            payload["durationMs"] = detail.durationMs;
+        if (detail.budgetSeconds !== undefined)
+            payload["budgetSeconds"] = detail.budgetSeconds;
+    }
+    return `@@AO_LAND_GATE_STAGE@@${JSON.stringify(payload)}\n`;
 }
 export function selectionLine(failed) {
     return `## gate-selection: ${JSON.stringify({ schema: SCHEMA, files: failed })}\n`;

@@ -297,6 +297,56 @@ void test("cli: a package directory selects from its own universe with an explic
   });
 });
 
+function parseObject(raw: string): Record<string, unknown> {
+  const parsed: unknown = JSON.parse(raw);
+  return typeof parsed === "object" && parsed !== null ? Object.fromEntries(Object.entries(parsed)) : {};
+}
+
+void test("cli --gate: a timed-out file emits could-not-execute with reason timeout and is excluded from base-rerun failed selection", () => {
+  withRepo(({ env, clone }) => {
+    write(clone, "src/hang.test.ts", [
+      'import test from "node:test";',
+      'void test("hangs", async () => { await new Promise(() => {}); });',
+      "",
+    ].join("\n"));
+    write(clone, "src/fail.test.ts", 'import test from "node:test";\nvoid test("fails", () => { throw new Error("boom"); });\n');
+    const result = cli(clone, env, ["--files", "src/hang.test.ts", "src/fail.test.ts", "--gate", "--timeout-seconds", "2"]);
+    assert.equal(result.status, 1, result.out);
+    const stages = [...result.out.matchAll(/^@@AO_LAND_GATE_STAGE@@(.+)$/gm)].map((match) => parseObject(match[1] ?? "{}"));
+    const hangStage = stages.find((stage) => stage["stageId"] === "affected:src/hang.test.ts");
+    const failStage = stages.find((stage) => stage["stageId"] === "affected:src/fail.test.ts");
+    assert.ok(hangStage, result.out);
+    assert.equal(hangStage["verdict"], "could-not-execute");
+    assert.equal(hangStage["reason"], "timeout");
+    assert.equal(hangStage["budgetSeconds"], 2);
+    assert.equal(typeof hangStage["durationMs"], "number");
+    assert.deepEqual(failStage, { stageId: "affected:src/fail.test.ts", verdict: "fail", artifacts: ["src/fail.test.ts"] });
+    assert.match(result.out, /0 passed, 1 failed, 1 could not execute \(2 file\(s\)\)/);
+    assert.match(result.out, /fleet-test-affected: failed: src\/fail\.test\.ts/);
+    assert.match(result.out, /fleet-test-affected: could-not-execute: src\/hang\.test\.ts \(timeout\)/);
+    const selectionMatch = /^## gate-selection: (.+)$/m.exec(result.out);
+    assert.ok(selectionMatch, result.out);
+    assert.deepEqual(JSON.parse(selectionMatch[1] ?? ""), {
+      schema: "fleet-test-affected.failed-files.v1",
+      files: ["src/fail.test.ts"],
+    });
+  });
+});
+
+void test("cli --gate: a run with only timed-out files emits no gate-selection and still exits 1", () => {
+  withRepo(({ env, clone }) => {
+    write(clone, "src/hang.test.ts", [
+      'import test from "node:test";',
+      'void test("hangs", async () => { await new Promise(() => {}); });',
+      "",
+    ].join("\n"));
+    const result = cli(clone, env, ["--files", "src/hang.test.ts", "--gate", "--timeout-seconds", "2"]);
+    assert.equal(result.status, 1, result.out);
+    assert.doesNotMatch(result.out, /## gate-selection:/);
+    assert.match(result.out, /0 passed, 0 failed, 1 could not execute \(1 file\(s\)\)/);
+  });
+});
+
 void test("width scales to a quarter of the host threads, at least 4, bounded by threads and files", () => {
   assert.deepEqual([28, 32, 8, 2].map(cpus => testWidth(100, cpus)), [7, 8, 4, 2]);
   assert.equal(testWidth(3, 32), 3);
