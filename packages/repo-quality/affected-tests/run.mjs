@@ -10,8 +10,9 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { availableParallelism } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
+import { createHermeticRoot, removeOwnedHermeticRoot } from "../hermetic-test-preload/lifetime.mjs";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError } from "./args.mjs";
 import { baseRerunFiles, selectionLine, stageLine } from "./gate.mjs";
 import { baseFileReader, collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.mjs";
@@ -56,13 +57,22 @@ export function planAffectedRun(selection, universe, prefix, runMap) {
     return [...planned].map(([file, reason]) => ({ file, reason }))
         .toSorted((left, right) => rank(left) - rank(right) || compareStrings(left.file, right.file));
 }
+const TEMP_KEYS = new Set(["TEMP", "TMP", "TMPDIR"]);
 /**
  * The environment each child runs in. NODE_TEST_CONTEXT marks a process as a child of a running `node --test`; a
  * child that inherits it skips its files and exits 0, so a run started from inside a test would pass vacuously.
+ * Every temp key points at the child's own root, which is removed when the child ends, so a test that never removes
+ * its `mkdtemp` directory leaves nothing in the shared temp directory, wherever the run was started (code#13858).
+ * Case variants are replaced so Windows' `Temp` cannot shadow the root.
  */
-function childEnv() {
+function childEnv(tempRoot) {
     const env = { ...process.env };
     delete env["NODE_TEST_CONTEXT"];
+    for (const key of Object.keys(env))
+        if (TEMP_KEYS.has(key.toUpperCase()))
+            delete env[key];
+    for (const key of TEMP_KEYS)
+        env[key] = tempRoot;
     return env;
 }
 /** Children still running, so an interrupt takes their process trees down with the runner. */
@@ -89,8 +99,10 @@ function killTree(child) {
 function runOne(file, options, cwd) {
     return new Promise((resolve) => {
         const started = Date.now();
+        // An owner-marked root, so Workspace Lifecycle's temp janitor can tell a killed runner's root from a live one.
+        const tempRoot = createHermeticRoot(tmpdir(), "fleet-hermetic-test-");
         const child = spawn(process.execPath, [...options.nodeArgs, "--test", file], {
-            cwd, env: childEnv(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
+            cwd, env: childEnv(tempRoot), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
         });
         liveChildren.add(child);
         const output = [];
@@ -110,6 +122,12 @@ function runOne(file, options, cwd) {
             settled = true;
             liveChildren.delete(child);
             clearTimeout(timer);
+            try {
+                removeOwnedHermeticRoot(tempRoot);
+            }
+            catch {
+                // A file a surviving grandchild still holds keeps the root, marked retained, for the temp janitor.
+            }
             const passed = code === 0 && note === "" && error === undefined;
             const seconds = ((Date.now() - started) / 1000).toFixed(1);
             process.stdout.write(`\n${PREFIX} ${passed ? "PASS" : "FAIL"} ${file} (${seconds}s)${note}${error ? ` ${error.message}` : ""}\n`);

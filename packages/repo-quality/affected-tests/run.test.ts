@@ -2,7 +2,7 @@
 // repo-template#549: fleet-test-affected argument parsing, universe filtering and the CLI against temp repositories.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -176,6 +176,24 @@ void test("cli: a failing affected file fails the run; --all and --files run wha
     assert.equal(existsSync(path.join(root, "marker.txt")), true, "--node-arg reaches the child");
     assert.equal(cli(clone, env, ["--files", "src/missing.test.ts"]).status, 2);
     assert.equal(cli(clone, env, ["--files", "src"]).status, 2, "a directory never reaches node --test");
+  });
+});
+
+void test("cli: each test file gets its own owner-marked temp root, removed with it, so a leaked mkdtemp leaves nothing behind", () => {
+  withRepo(({ root, env, clone }) => {
+    const record = path.join(root, "leaked.txt");
+    write(clone, "src/leaks.test.ts", PASSING(`import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+writeFileSync(${JSON.stringify(record)}, mkdtempSync(join(tmpdir(), "leaky-")) + "|" + String(existsSync(join(tmpdir(), ".fleet-hermetic-owner"))));`));
+    const result = cli(clone, env, ["--files", "src/leaks.test.ts"]);
+    assert.equal(result.status, 0, result.out);
+    const [leaked = "", marked] = readFileSync(record, "utf8").split("|", 2);
+    assert.match(path.basename(path.dirname(leaked)), /^fleet-hermetic-test-/, leaked);
+    assert.equal(marked, "true", "the janitor can tell the live root by its owner marker");
+    assert.equal(existsSync(path.dirname(leaked)), false, "the child's temp root goes when the child ends");
+    const shared = env["TMPDIR"] ?? "";
+    assert.deepEqual(readdirSync(shared).filter((name) => name.startsWith("leaky-") || name.startsWith("fleet-hermetic-test-")), []);
   });
 });
 
