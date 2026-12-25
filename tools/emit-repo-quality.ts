@@ -43,14 +43,14 @@ function generatedPath(sourceName: string): string {
 
 function withBanner(sourceName: string, emittedJs: string): string {
   const banner = `// @generated from ${sourceName}. DO NOT EDIT.\n// @stack-waiver id=repo-quality-generated-js reason="Published npm entrypoint is generated JavaScript consumed directly by Node."\n`;
-  // tsc rewrites relative `./x.ts` specifiers to `./x.js`; the committed siblings are `.mjs`.
+  // tsc rewrites relative `./x.ts` and `../dir/x.ts` specifiers to `.js`; the committed modules are `.mjs`.
   let output = emittedJs.replaceAll("\r\n", "\n");
   const dir = path.posix.dirname(sourceName);
   for (const sibling of sources) {
-    if (path.posix.dirname(sibling) !== dir) continue;
-    const base = path.posix.basename(sibling, ".ts");
+    const relative = path.posix.relative(dir, sibling.replace(/\.ts$/u, ""));
+    const specifier = relative.startsWith(".") ? relative : `./${relative}`;
     for (const quote of ['"', "'"]) {
-      output = output.replaceAll(`${quote}./${base}.js${quote}`, `${quote}./${base}.mjs${quote}`);
+      output = output.replaceAll(`${quote}${specifier}.js${quote}`, `${quote}${specifier}.mjs${quote}`);
     }
   }
   if (output.startsWith("#!")) {

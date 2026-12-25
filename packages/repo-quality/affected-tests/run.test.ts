@@ -179,17 +179,18 @@ void test("cli: a failing affected file fails the run; --all and --files run wha
   });
 });
 
-void test("cli: each test file gets its own temp root, removed with it, so a leaked mkdtemp leaves nothing behind", () => {
+void test("cli: each test file gets its own owner-marked temp root, removed with it, so a leaked mkdtemp leaves nothing behind", () => {
   withRepo(({ root, env, clone }) => {
     const record = path.join(root, "leaked.txt");
-    write(clone, "src/leaks.test.ts", PASSING(`import { mkdtempSync, writeFileSync } from "node:fs";
+    write(clone, "src/leaks.test.ts", PASSING(`import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-writeFileSync(${JSON.stringify(record)}, mkdtempSync(join(tmpdir(), "leaky-")));`));
+writeFileSync(${JSON.stringify(record)}, mkdtempSync(join(tmpdir(), "leaky-")) + "|" + String(existsSync(join(tmpdir(), ".fleet-hermetic-owner"))));`));
     const result = cli(clone, env, ["--files", "src/leaks.test.ts"]);
     assert.equal(result.status, 0, result.out);
-    const leaked = readFileSync(record, "utf8");
+    const [leaked = "", marked] = readFileSync(record, "utf8").split("|", 2);
     assert.match(path.basename(path.dirname(leaked)), /^fleet-hermetic-test-/, leaked);
+    assert.equal(marked, "true", "the janitor can tell the live root by its owner marker");
     assert.equal(existsSync(path.dirname(leaked)), false, "the child's temp root goes when the child ends");
     const shared = env["TMPDIR"] ?? "";
     assert.deepEqual(readdirSync(shared).filter((name) => name.startsWith("leaky-") || name.startsWith("fleet-hermetic-test-")), []);

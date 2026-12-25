@@ -7,9 +7,10 @@
  * selector (select.ts); each selected file runs as its own `node --test <file>` child.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { globSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
+import { createHermeticRoot, removeOwnedHermeticRoot } from "../hermetic-test-preload/lifetime.ts";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError, type AffectedRunOptions, type RunMap } from "./args.ts";
 import { baseRerunFiles, selectionLine, stageLine } from "./gate.ts";
 import { baseFileReader, collectChangedPaths, collectChangedScripts, defaultBaseRef, repoRootOf, workingTreeFiles } from "./git.ts";
@@ -106,8 +107,8 @@ function killTree(child: ChildProcess): void {
 function runOne(file: string, options: AffectedRunOptions, cwd: string): Promise<FileResult> {
   return new Promise((resolve) => {
     const started = Date.now();
-    // A killed runner leaves a `fleet-hermetic-test-` root, a prefix Workspace Lifecycle's temp janitor reclaims.
-    const tempRoot = mkdtempSync(path.join(tmpdir(), "fleet-hermetic-test-"));
+    // An owner-marked root, so Workspace Lifecycle's temp janitor can tell a killed runner's root from a live one.
+    const tempRoot = createHermeticRoot(tmpdir(), "fleet-hermetic-test-");
     const child = spawn(process.execPath, [...options.nodeArgs, "--test", file], {
       cwd, env: childEnv(tempRoot), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
     });
@@ -129,9 +130,9 @@ function runOne(file: string, options: AffectedRunOptions, cwd: string): Promise
       liveChildren.delete(child);
       clearTimeout(timer);
       try {
-        rmSync(tempRoot, { recursive: true, force: true, maxRetries: 3 });
+        removeOwnedHermeticRoot(tempRoot);
       } catch {
-        // A file a surviving grandchild still holds keeps the root for the temp janitor.
+        // A file a surviving grandchild still holds keeps the root, marked retained, for the temp janitor.
       }
       const passed = code === 0 && note === "" && error === undefined;
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
