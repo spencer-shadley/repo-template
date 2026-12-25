@@ -224,6 +224,7 @@ export const DEFAULT_FLEET_IGNORES = Object.freeze([
     "**/.codex-worktrees/**",
     "**/.local/**",
     "**/.ops/**",
+    "**/.pnpm-runtime-store/**",
     "**/scratchpad/**",
     "**/scratch/**",
     "**/.scratch/**",
