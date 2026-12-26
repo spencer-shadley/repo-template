@@ -35,7 +35,7 @@ audit, the autonomous loop) rely on these paths.
 | `model-boundary.json` | machine-readable model boundary: gateway, provider-specific exceptions, owner |
 | `.user-surface-lint.json` | configured user-facing source globs and justified allowlist for developer-leak lint |
 | `.user-surface-lint.schema.json` | schema for the user-surface leak lint config |
-| `scripts/lint-user-surface-leaks.ts` | deterministic lint preventing developer/operator internals in user-visible literals |
+| `@spencer-shadley/repo-quality/lint-user-surface-leaks` | deterministic lint preventing developer/operator internals in user-visible literals |
 | `scripts/provision-canonical-labels.ts` | portable label provisioning with verified current-producer evidence; ships with `governed-intake-release.ts` and both `scripts/generated/fleet-law` dependencies |
 | `docs/FLEET-LABEL-VOCABULARY.md` | Code-owned projection consumption, inherited issue forms, and history-preserving label adoption |
 | `packages/repo-quality/secret-scan.ts` | shared Betterleaks current-tree, staged, and onboarding-history scan recipes |
@@ -87,7 +87,7 @@ and serving provenance remains mandatory.
 
 Repos with user-facing screens or response messages must set `.user-surface-lint.json` `include`
 globs to the files that contain those strings, then run
-`node scripts/lint-user-surface-leaks.ts --config .user-surface-lint.json` in the verify gate. Use
+`node ./node_modules/@spencer-shadley/repo-quality/lint-user-surface-leaks.mjs --config .user-surface-lint.json` in the verify gate. Use
 `allowlist` entries only with `path`, optional `line`/`rule`/`match`, and a human-readable
 `justification`; repos with no user surface keep `include: []`, which no-ops with an explicit notice.
 

@@ -7,6 +7,7 @@ one entry per user-visible or structural change.
 ## [Unreleased]
 
 ### Added
+- **Shared lint CLIs in `@spencer-shadley/repo-quality` 1.14.0 (repo-template#598, agent-orchestrator#12723):** `lint-user-surface-leaks`, `check-dir-breadth`, `repo-quality-fresh`, `force-typescript6-for-eslint`, `child-process-windows-hide`, and `latest-internal-sources` now ship from the kit so fleet repos can delete their copies. The user-surface self-test fixtures travel with the package. MINOR.
 - **`fleet-lint-changed` and `fleet-test-affected --gate` in `@spencer-shadley/repo-quality` 1.13.0 (spencer-shadley/code#17397):** Code and Fleet Host Runtime both gated on a changed-file lint that lived only in Code, and Code ran its own copy of the affected-test selector. Both move here so Code can delete its copies. The selector also keeps the direct tests of a file that marks another with an empty `export type {} from`. Its unused `traceMap`, `inBase` and `upstream` inputs are gone; no repository passed them. MINOR.
 
 ### Fixed

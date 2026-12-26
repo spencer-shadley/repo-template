@@ -166,7 +166,7 @@ function buildBundleCases(): NegativeFixture[] {
   const missingArtifact = mutableInput(lintInput);
   missingArtifact.release = {
     ...missingArtifact.release,
-    entries: missingArtifact.release.entries.filter((current) => current.path !== "scripts/lint-user-surface-leaks.ts"),
+    entries: missingArtifact.release.entries.filter((current) => current.path !== ".user-surface-lint.json"),
   };
   rehashRelease(missingArtifact);
   rows.push(invalid("missing-executable-artifact", ["E_BUNDLE_ARTIFACT_MISSING", "E_MODE_CLOSURE"], missingArtifact));

@@ -21,7 +21,7 @@ import {
   isSourceFile,
   KNOWN_CLOSED_ISSUES,
   type DirBreadthConfig,
-} from "./check-dir-breadth.ts";
+} from "./index.ts";
 
 assert.equal(isSourceFile("foo.ts"), true);
 assert.equal(isSourceFile("bar.js"), true);

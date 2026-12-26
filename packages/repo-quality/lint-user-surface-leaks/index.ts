@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const DEFAULT_CONFIG = ".user-surface-lint.json";
 const SKIP_DIRS = new Set([".git", "node_modules", "vendor", "dist", "build", "coverage"]);
@@ -71,11 +71,11 @@ function isEnvironmentVariableLeak(token: string, referencedNames: Set<string>):
   );
 }
 
-function usage(): string {
-  return "Usage: node scripts/lint-user-surface-leaks.ts [--config <path>] [--self-test]";
+export function usage(): string {
+  return "Usage: node ./node_modules/@spencer-shadley/repo-quality/lint-user-surface-leaks.mjs [--config <path>] [--self-test]";
 }
 
-function parseArgs(argv: readonly string[]): { configPath: string; selfTest: boolean } {
+export function parseArgs(argv: readonly string[]): { configPath: string; selfTest: boolean } {
   const args = { configPath: DEFAULT_CONFIG, selfTest: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -484,8 +484,10 @@ const TEST_CASES = [
   { name: "explicit userSurface: none passes", subDir: "declared-none", wantCode: 0, want: "explicitly declared" },
 ] as const;
 
-export function selfTest(targetRoot = process.cwd(), stdout = console.log): void {
-  const fixtureRoot = path.resolve(targetRoot, "tests/fixtures/user-surface-lint");
+const PACKAGE_FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
+
+export function selfTest(_targetRoot = process.cwd(), stdout = console.log): void {
+  const fixtureRoot = PACKAGE_FIXTURES;
   for (const tc of TEST_CASES) {
     const output: string[] = [];
     const code = runLint({
@@ -506,23 +508,4 @@ export function selfTest(targetRoot = process.cwd(), stdout = console.log): void
     }
   }
   stdout("user-surface-lint: self-test passed");
-}
-
-const invokedPath = process.argv[1];
-const invokedAsMain =
-  invokedPath !== undefined &&
-  pathToFileURL(path.resolve(invokedPath)).href === import.meta.url;
-
-if (invokedAsMain) {
-  try {
-    const args = parseArgs(process.argv.slice(2));
-    if (args.selfTest) {
-      selfTest();
-    } else {
-      process.exitCode = runLint({ root: process.cwd(), configPath: args.configPath });
-    }
-  } catch (error) {
-    console.error(`user-surface-lint: ${error instanceof Error ? error.message : String(error)}`);
-    process.exitCode = 2;
-  }
 }
