@@ -10,6 +10,11 @@
     "./hermetic-test-preload/*.ts",
     "./default-branch-guard/*.ts",
     "./affected-tests/*.ts",
-    "./changed-lint/*.ts"
+    "./changed-lint/*.ts",
+    "./check-dir-breadth/*.ts",
+    "./child-process-windows-hide/*.ts",
+    "./force-typescript6-for-eslint/*.ts",
+    "./lint-user-surface-leaks/*.ts",
+    "./repo-quality-fresh/*.ts"
   ]
 }

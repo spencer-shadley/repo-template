@@ -16,7 +16,7 @@ const pkg = path.join(root, "packages", "repo-quality");
  * refuses to strip types under node_modules (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING), so a
  * git consumer cannot load the `.ts` sources directly (repo-template#491).
  */
-const subpathDirs = ["affected-tests", "changed-lint", "default-branch-guard", "docs-only-gate", "hermetic-test-preload", "todo-issue-link"] as const;
+const subpathDirs = ["affected-tests", "changed-lint", "check-dir-breadth", "child-process-windows-hide", "default-branch-guard", "docs-only-gate", "force-typescript6-for-eslint", "hermetic-test-preload", "lint-user-surface-leaks", "repo-quality-fresh", "todo-issue-link"] as const;
 
 function subpathSources(): string[] {
   return subpathDirs.flatMap((dir) =>

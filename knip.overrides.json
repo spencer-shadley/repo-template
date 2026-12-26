@@ -12,6 +12,7 @@
     "scripts/proof-of-detection/reference-detectors/**",
     "tests/fixtures/**",
     "packages/repo-quality/*.ts",
-    "packages/repo-quality/*/cli.ts"
+    "packages/repo-quality/*/*.ts",
+    "packages/repo-quality/lint-user-surface-leaks/fixtures/**"
   ]
 }

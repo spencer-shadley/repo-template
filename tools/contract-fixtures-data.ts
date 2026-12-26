@@ -214,7 +214,6 @@ export const lintId = "repo-template/user-surface-lint";
 export const lintArtifacts = [
   ".user-surface-lint.json",
   ".user-surface-lint.schema.json",
-  "scripts/lint-user-surface-leaks.ts",
 ];
 export const lintFixtures = [
   "tests/fixtures/user-surface-lint/allowlisted/config.json",
@@ -236,7 +235,7 @@ export const lintFixtures = [
 ];
 export const lintBundle = bundle({
   id: lintId,
-  version: "2.6.0",
+  version: "3.0.0",
   dependencies: [],
   artifacts: lintArtifacts,
   fixtures: lintFixtures,
@@ -244,13 +243,13 @@ export const lintBundle = bundle({
   modes: [
     {
       id: "config",
-      entrypoint: "scripts/lint-user-surface-leaks.ts",
+      entrypoint: ".user-surface-lint.json",
       requiredPaths: lintArtifacts,
     },
     {
       id: "self-test",
-      entrypoint: "scripts/lint-user-surface-leaks.ts",
-      requiredPaths: ["scripts/lint-user-surface-leaks.ts", ...lintFixtures],
+      entrypoint: ".user-surface-lint.json",
+      requiredPaths: [...lintArtifacts, ...lintFixtures],
     },
   ],
 });

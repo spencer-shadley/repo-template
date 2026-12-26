@@ -1,6 +1,6 @@
 {
   "name": "@spencer-shadley/repo-quality",
-  "version": "1.13.2",
+  "version": "1.14.0",
   "type": "module",
   "private": false,
   "exports": {
@@ -56,7 +56,21 @@
       "types": "./changed-lint/index.ts",
       "default": "./changed-lint/index.mjs"
     },
-    "./package-manager-selection.json": "./package-manager-selection.json"
+    "./package-manager-selection.json": "./package-manager-selection.json",
+    "./lint-user-surface-leaks.mjs": "./lint-user-surface-leaks.mjs",
+    "./lint-user-surface-leaks": {
+      "types": "./lint-user-surface-leaks/index.ts",
+      "default": "./lint-user-surface-leaks/index.mjs"
+    },
+    "./check-dir-breadth.mjs": "./check-dir-breadth.mjs",
+    "./check-dir-breadth": {
+      "types": "./check-dir-breadth/index.ts",
+      "default": "./check-dir-breadth/index.mjs"
+    },
+    "./repo-quality-fresh.mjs": "./repo-quality-fresh.mjs",
+    "./force-typescript6-for-eslint.mjs": "./force-typescript6-for-eslint.mjs",
+    "./child-process-windows-hide.mjs": "./child-process-windows-hide.mjs",
+    "./latest-internal-sources.cjs": "./latest-internal-sources.cjs"
   },
   "bin": {
     "fleet-lint-changed": "./changed-lint.mjs",

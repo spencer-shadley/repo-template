@@ -302,20 +302,12 @@ if (
 // declared "copy" together, or neither.
 function userSurfaceLintSyncErrors(m: Record<string, string>): string[] {
   const configPaths = [".user-surface-lint.json", ".user-surface-lint.schema.json"];
-  const checkerPath = "scripts/lint-user-surface-leaks.ts";
   const syncedConfigPaths = configPaths.filter((p) => m[p] === "copy");
-  const checkerSynced = m[checkerPath] === "copy";
   const errors: string[] = [];
-  if (syncedConfigPaths.length > 0 && !checkerSynced) {
+  if (syncedConfigPaths.length > 0 && syncedConfigPaths.length !== configPaths.length) {
     errors.push(
-      `user-surface-lint config synced (${syncedConfigPaths.join(", ")}) but ` +
-        `${checkerPath} is not manifest "copy" -- config would be orphaned in consuming repos`,
-    );
-  }
-  if (checkerSynced && syncedConfigPaths.length === 0) {
-    errors.push(
-      `${checkerPath} is manifest "copy" but no user-surface-lint config path is -- ` +
-        `checker would have nothing to read in consuming repos`,
+      `user-surface-lint config synced incompletely (${syncedConfigPaths.join(", ")}) -- ` +
+        `both .user-surface-lint.json and .user-surface-lint.schema.json must travel together`,
     );
   }
   return errors;
@@ -329,30 +321,19 @@ const userSurfaceLintSyncErrors_ = userSurfaceLintSyncErrors(manifest);
 const userSurfaceLintSyncedBaseline: Record<string, string> = {
   ".user-surface-lint.json": "copy",
   ".user-surface-lint.schema.json": "copy",
-  "scripts/lint-user-surface-leaks.ts": "copy",
-};
-const demotedCheckerManifest = {
-  ...userSurfaceLintSyncedBaseline,
-  "scripts/lint-user-surface-leaks.ts": "self",
 };
 const droppedConfigManifest = {
   ...userSurfaceLintSyncedBaseline,
   ".user-surface-lint.json": "self",
-  ".user-surface-lint.schema.json": "self",
 };
 if (userSurfaceLintSyncErrors(userSurfaceLintSyncedBaseline).length !== 0) {
   userSurfaceLintSyncErrors_.push(
-    "user-surface-lint sync self-test failed: the synced baseline (config+checker both \"copy\") must not itself report an error",
-  );
-}
-if (userSurfaceLintSyncErrors(demotedCheckerManifest).length === 0) {
-  userSurfaceLintSyncErrors_.push(
-    "user-surface-lint sync self-test failed: demoting the checker to \"self\" while config stays \"copy\" was not detected",
+    "user-surface-lint sync self-test failed: the synced baseline (both config files \"copy\") must not itself report an error",
   );
 }
 if (userSurfaceLintSyncErrors(droppedConfigManifest).length === 0) {
   userSurfaceLintSyncErrors_.push(
-    "user-surface-lint sync self-test failed: demoting the config to \"self\" while the checker stays \"copy\" was not detected",
+    "user-surface-lint sync self-test failed: copying only one user-surface-lint config file was not detected",
   );
 }
 

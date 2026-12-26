@@ -808,8 +808,8 @@
       "path": "contracts/adoption-shell-v2/capability-bundle-registry.json",
       "kind": "file",
       "mode": "100644",
-      "sha256": "38e08045f1cecf7031d75f6d584da31552e5623ac766575f9efd7a0c89f6c032",
-      "bytes": 12160
+      "sha256": "e86a7e3a0ccbc78fb1454b07d09a5b78fee3c77ce561e403615195c8ae12e883",
+      "bytes": 12077
     },
     {
       "path": "contracts/adoption-shell-v2/fixtures/delivery-declaration.json",
@@ -857,8 +857,8 @@
       "path": "contracts/adoption-shell-v2/fixtures/negative-inputs.json",
       "kind": "file",
       "mode": "100644",
-      "sha256": "ec5d6ee8caa26e09b9d8f303b6720f49bd0fae9fb39213ecdb1f0d01e97de156",
-      "bytes": 278725
+      "sha256": "36354edaadfd755e71830f971075aed11b2ff0800b6e7381492160fa4f472a32",
+      "bytes": 199564
     },
     {
       "path": "contracts/adoption-shell-v2/fixtures/portable-docs-input.json",
@@ -878,7 +878,7 @@
       "path": "contracts/adoption-shell-v2/fixtures/template-release-receipt.json",
       "kind": "file",
       "mode": "100644",
-      "sha256": "6271e79c31c57ab6e3a44f586d5af69e1623e840b5b2dc620e0bf2c9bddfb046",
+      "sha256": "60791f2e90e996bab62f80a4b21f5a03ce1b6f1a69c5dc397535f3131eee0fbb",
       "bytes": 3717
     },
     {
@@ -892,8 +892,8 @@
       "path": "contracts/adoption-shell-v2/fixtures/user-surface-lint-input.json",
       "kind": "file",
       "mode": "100644",
-      "sha256": "6e1d72795a3d02465645cb0b98a367ab89240b5b4a15f276722316570e49759b",
-      "bytes": 43496
+      "sha256": "b5d770b1892b85c54abd273305a1c46e49951cddf9462a4d097dfed4834d2a8f",
+      "bytes": 17364
     },
     {
       "path": "contracts/local-ci/v2/fixtures/invalid-duplicate-command-id.json",
@@ -1340,8 +1340,8 @@
       "path": "eslint.config.ts",
       "kind": "file",
       "mode": "100644",
-      "sha256": "37b9d8a086258f1eb5639d838edb824f96f1c30b38409010f9f0d7d9cbec4ffa",
-      "bytes": 4629
+      "sha256": "4d175d1a7dcc9ebf49bc0beb328cf4286020f30607f26e4140503edb88e91198",
+      "bytes": 4975
     },
     {
       "path": "local-ci.json",
@@ -1356,13 +1356,6 @@
       "mode": "100644",
       "sha256": "a34cbafc96ee70abea468cc4acea45622546093ca78ae3d8ecdf8ea3a988bb08",
       "bytes": 8174
-    },
-    {
-      "path": "scripts/lint-user-surface-leaks.ts",
-      "kind": "file",
-      "mode": "100644",
-      "sha256": "e088322a84fa6e3dc83542b4b1ba1455e2da8a67531b0f94930c142fca0c6643",
-      "bytes": 19260
     },
     {
       "path": "scripts/proof-of-detection/reference-detectors/fixtures/dark-hex.css",
@@ -1552,9 +1545,9 @@
       "path": "contracts/adoption-shell-v2/golden/user-surface-lint-modes.json",
       "kind": "file",
       "mode": "100644",
-      "sha256": "232db99863a7f33e3b66109c4b6a554db02922726507730ef69ad9969423ad5b",
-      "bytes": 431
+      "sha256": "5ab5a700f10e53a0f648332f916c9ba7cd7dbb13333157c070e48077d326d040",
+      "bytes": 507
     }
   ],
-  "manifestDigest": "529601c360e716609f2334b8ad78e35b07d3da4aea8d3daed9904b7322bf6401"
+  "manifestDigest": "bae8fd4147c3b969cc76b4321ae0eb84307cbf4e86162c8c533e7b558f59fac9"
 }

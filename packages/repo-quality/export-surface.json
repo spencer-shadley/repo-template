@@ -1,5 +1,5 @@
 {
-  "packageVersion": "1.13.2",
+  "packageVersion": "1.14.0",
   "typeExports": [
     "DEFAULT_FLEET_GLOBALS",
     "DEFAULT_FLEET_IGNORES",
@@ -36,7 +36,15 @@
     "./jscpd.mjs",
     "./knip.json",
     "./knip.mjs",
+    "./check-dir-breadth",
+    "./check-dir-breadth.mjs",
+    "./child-process-windows-hide.mjs",
+    "./force-typescript6-for-eslint.mjs",
+    "./latest-internal-sources.cjs",
+    "./lint-user-surface-leaks",
+    "./lint-user-surface-leaks.mjs",
     "./package-manager-selection.json",
+    "./repo-quality-fresh.mjs",
     "./quality-lint-simple-diff.json",
     "./secret-scan.mjs",
     "./todo-issue-link",

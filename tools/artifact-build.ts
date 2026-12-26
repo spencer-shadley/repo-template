@@ -47,7 +47,6 @@ const SCHEMA_FILES = [
 const PORTABLE_CAPABILITY_PATHS = [
   ".user-surface-lint.json",
   ".user-surface-lint.schema.json",
-  "scripts/lint-user-surface-leaks.ts",
   "tests/fixtures/user-surface-lint/allowlisted/config.json",
   "tests/fixtures/user-surface-lint/allowlisted/src/messages.js",
   "tests/fixtures/user-surface-lint/bad/config.json",

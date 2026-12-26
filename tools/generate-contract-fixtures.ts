@@ -414,11 +414,11 @@ export function generateContractFixtures(
       {
         id: "config",
         invocation:
-          "node scripts/lint-user-surface-leaks.ts --config .user-surface-lint.json",
+          "node ./node_modules/@spencer-shadley/repo-quality/lint-user-surface-leaks.mjs --config .user-surface-lint.json",
       },
       {
         id: "self-test",
-        invocation: "node scripts/lint-user-surface-leaks.ts --self-test",
+        invocation: "node ./node_modules/@spencer-shadley/repo-quality/lint-user-surface-leaks.mjs --self-test",
       },
     ],
   });
