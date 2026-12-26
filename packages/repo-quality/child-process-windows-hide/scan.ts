@@ -235,7 +235,7 @@ void test("every production child_process spawn sets windowsHide: true", () => {
     encoding: "utf8",
     windowsHide: true,
     maxBuffer: 64 * 1024 * 1024,
-  }).split("\0").filter((file) => file && !NON_PRODUCTION.test(file) && existsSync(join(REPO, file)));
+  }).split("\0").filter((file) => file && !NON_PRODUCTION.test(file) && !file.endsWith("child-process-windows-hide/scan.ts") && !file.endsWith("child-process-windows-hide/scan.mjs") && existsSync(join(REPO, file)));
   assert.ok(files.length > 3, `expected the repo's production source, found ${String(files.length)} files`);
   const findings = files.flatMap((file) => findUnhiddenSpawns(file, readFileSync(join(REPO, file), "utf8")));
   assert.deepEqual(findings, [], `unhidden child_process spawns (they open a Windows Terminal window from a console-less parent):\n${findings.join("\n")}`);

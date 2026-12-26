@@ -17,6 +17,7 @@ if (command === undefined)
 const options = {
   stdio: "inherit",
   shell: process.platform === "win32",
+  windowsHide: true,
 } as const;
 const verb = [
   "pkg",
