@@ -5,3 +5,5 @@ packages:
 # https://pnpm.io/settings
 minimumReleaseAge: 10080
 onlyBuiltDependencies: []
+
+verifyDepsBeforeRun: false
