@@ -18,11 +18,11 @@ import {
   type MaterializerInput,
   type PayloadEntry,
   type VerificationReceipt,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 import {
   portablePathFailure,
   resolvePayloadLink,
-} from "../../../artifacts/adoption-shell-v2/path-policy.js";
+} from "../src/path-policy.ts";
 import { constructReleasePayloadAt, WORKTREE_REF } from "../../../tools/release-payload.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

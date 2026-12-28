@@ -7,7 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { renderPortablePrTemplate, checkPortablePrTemplate, writePortablePrTemplate } from "../../../tools/pr-attestation-template.ts";
 import { constructReleasePayloadAt, WORKTREE_REF, assertPrTemplateProjection } from "../../../tools/release-payload.ts";
-import { materializeAdoptionShellV2, validateCapabilityBundleRegistryV2, validateMaterializerInputV2 } from "../../../artifacts/adoption-shell-v2/index.js";
+import { materializeAdoptionShellV2, validateCapabilityBundleRegistryV2, validateMaterializerInputV2 } from "../src/index.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 function fakeProducer(base: string, revision: string): string {

@@ -15,7 +15,7 @@ import {
   validateMaterializerInputV2,
   type MaterializerInput,
   type PayloadEntry,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 
 const root = path.resolve(
   path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")),

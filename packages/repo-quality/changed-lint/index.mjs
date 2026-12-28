@@ -9,6 +9,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 const PREFIX = "changed-source-eslint:";
 const LINTABLE = /\.[cm]?[jt]sx?$/i;
@@ -33,7 +34,12 @@ const defaultGit = (repoRoot, args, timeoutMs) => {
     return { ...result, ok: result.ok && result.status === 0 };
 };
 const defaultEslint = (repoRoot, files, timeoutMs) => {
-    const entry = path.join(repoRoot, "node_modules", "eslint", "bin", "eslint.js");
+    const local = path.join(repoRoot, "node_modules", "eslint", "bin", "eslint.js");
+    let entry = local;
+    // Run from a sibling checkout (code#18402), a consumer without its own ESLint uses the kit's.
+    if (!existsSync(local) && !import.meta.url.includes("/node_modules/")) {
+        entry = path.join(path.dirname(createRequire(import.meta.url).resolve("eslint/package.json")), "bin", "eslint.js");
+    }
     if (!existsSync(entry))
         return { ok: false, stdout: "", stderr: `eslint is not installed at ${entry}`, timedOut: false };
     return spawnText(process.execPath, [entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);

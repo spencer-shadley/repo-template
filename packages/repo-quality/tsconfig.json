@@ -14,6 +14,7 @@
     "./check-dir-breadth/*.ts",
     "./child-process-windows-hide/*.ts",
     "./force-typescript6-for-eslint/*.ts",
+    "./fleet-sibling-resolve/*.ts",
     "./lint-user-surface-leaks/*.ts",
     "./repo-quality-fresh/*.ts"
   ]

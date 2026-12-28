@@ -14,7 +14,7 @@ import {
   validateCapabilityBundleRegistryV2,
   validateMaterializerInputV2,
   type MaterializerInput,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 import { scanPublicCode } from "../../../tools/artifact-policy.ts";
 import { generateContractFixtures } from "../../../tools/generate-contract-fixtures.ts";
 

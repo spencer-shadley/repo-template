@@ -15,7 +15,7 @@ import {
   sha256CanonicalJson,
   validateLocalCiV3CandidateReceiptV1,
   verifyLocalCiV3CandidateReceiptAgainstFrozenTree,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 import {
   CANONICAL_V3_PATHS,
   FROZEN_CANDIDATE_COMMIT,
