@@ -33,6 +33,7 @@
     "./default-branch-guard.mjs",
     "./docs-only-gate",
     "./docs-only-gate.mjs",
+    "./fleet-sibling-resolve.mjs",
     "./force-typescript6-for-eslint.mjs",
     "./hermetic-test-preload",
     "./hermetic-test-preload.mjs",

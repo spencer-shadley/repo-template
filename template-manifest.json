@@ -440,6 +440,8 @@
   "packages/repo-quality/repo-quality-fresh.mjs": "self",
   "packages/repo-quality/latest-internal-sources.cjs": "self",
   "packages/repo-quality/default-ignores.test.ts": "self",
+  "packages/repo-quality/fleet-sibling-resolve/register.mjs": "self",
+  "packages/repo-quality/fleet-sibling-resolve/resolve.test.ts": "self",
   "packages/repo-quality/check-dir-breadth/cli.ts": "self",
   "packages/repo-quality/check-dir-breadth/cli.mjs": "self",
   "packages/repo-quality/check-dir-breadth/index.ts": "self",

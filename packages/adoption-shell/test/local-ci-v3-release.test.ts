@@ -13,7 +13,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import {
   sha256CanonicalJson,
   validatePublishedTemplateReleaseReceiptV1,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 import {
   FROZEN_CANDIDATE_COMMIT,
   FROZEN_CANDIDATE_TREE,
@@ -553,7 +553,7 @@ void test("performRemoteReadback fails when tag receipt digest disagrees with ex
               commit: identity.commit,
               semver: PUBLICATION_SEMVER,
             },
-          } as import("../../../artifacts/adoption-shell-v2/index.js").TemplateReleaseReceipt,
+          } as import("../src/index.ts").TemplateReleaseReceipt,
         },
       ),
     /receiptDigest .* does not match expected published receipt digest/,

@@ -12,9 +12,9 @@ import {
   validateMaterializerInputV2,
   validateReleasePayloadSetV2,
   type MaterializerInput,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 import { constructReleasePayloadAt, WORKTREE_REF } from "../../../tools/release-payload.ts";
-import { isIssueTemplateOverride } from "../../../artifacts/adoption-shell-v2/path-policy.js";
+import { isIssueTemplateOverride } from "../src/path-policy.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 

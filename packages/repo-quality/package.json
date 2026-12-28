@@ -75,7 +75,8 @@
     "./repo-quality-fresh.mjs": "./repo-quality-fresh.mjs",
     "./force-typescript6-for-eslint.mjs": "./force-typescript6-for-eslint.mjs",
     "./child-process-windows-hide.mjs": "./child-process-windows-hide.mjs",
-    "./latest-internal-sources.cjs": "./latest-internal-sources.cjs"
+    "./latest-internal-sources.cjs": "./latest-internal-sources.cjs",
+    "./fleet-sibling-resolve.mjs": "./fleet-sibling-resolve/register.mjs"
   },
   "bin": {
     "fleet-check-skill-md-integrity": "./check-skill-md-integrity.mjs",

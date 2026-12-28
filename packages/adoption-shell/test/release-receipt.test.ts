@@ -12,7 +12,7 @@ import {
   validatePublishedTemplateReleaseReceiptV1,
   validateTemplateReleaseReceiptV1,
   type TemplateReleaseReceipt,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 function isJsonSchema(value: unknown): value is AnySchema {
