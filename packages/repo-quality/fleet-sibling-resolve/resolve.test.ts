@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 const hook = new URL("./register.mjs", import.meta.url).href;
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), "fleet-resolve-")));
@@ -74,4 +75,17 @@ void test("require() resolves too", () => {
   const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: "", CODE_ROOT: "" };
   const result = spawnSync(process.execPath, ["--import", hook, "req.cjs"], { cwd: path.join(root, "code/repos/infra/consumer"), env, encoding: "utf8", windowsHide: true });
   assert.equal(result.stdout, "canonical", result.stderr);
+});
+
+void test("the kit resolves itself from a checkout with any folder name", () => {
+  const checkout = "01a2be42-c6f8-7f31-92db-fc2720fdbf34";
+  write(`${checkout}/packages/repo-quality/package.json`, JSON.stringify({ type: "module", exports: "./index.mjs" }));
+  write(`${checkout}/packages/repo-quality/index.ts`, `export const marker = "own";\n`);
+  write(`${checkout}/main.mjs`, `process.stdout.write((await import("@spencer-shadley/repo-quality")).marker);`);
+  const copy = path.join(root, checkout, "packages/repo-quality/fleet-sibling-resolve/register.mjs");
+  mkdirSync(path.dirname(copy), { recursive: true });
+  copyFileSync(new URL(hook), copy);
+  const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: "", CODE_ROOT: "" };
+  const result = spawnSync(process.execPath, ["--import", pathToFileURL(copy).href, "main.mjs"], { cwd: path.join(root, checkout), env, encoding: "utf8", windowsHide: true });
+  assert.equal(result.stdout, "own", result.stderr);
 });

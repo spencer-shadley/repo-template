@@ -22,15 +22,18 @@ const PACKAGES = {
   "agent-review-evidence": ["agent-review", ""],
   ...Object.fromEntries(["agent-orchestrator", "fleet-control-plane", "fleet-host-runtime", "github-gateway", "model-router", "pool-pacing", "pool-telemetry"].map((name) => [name, [name, ""]])),
 };
-const kitSiblings = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
+// The checkout holding this hook, whatever its folder is called.
+const ownCheckout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 const notFound = (message) => Object.assign(new Error(`fleet-sibling-resolve: ${message}`), { code: "ERR_MODULE_NOT_FOUND" });
 
 function packageDirectory(name, [repo, directory]) {
   const { FLEET_SIBLING_ROOT, FLEET_CODE_ROOT, CODE_ROOT } = process.env;
   const codeRoot = FLEET_CODE_ROOT || CODE_ROOT;
-  const roots = [FLEET_SIBLING_ROOT, path.dirname(process.cwd()), codeRoot && path.join(codeRoot, "repos", "infra"), kitSiblings].filter(Boolean);
-  const found = roots.map((root) => path.join(root, repo, directory)).find((candidate) => isFile(path.join(candidate, "package.json")));
+  const roots = [FLEET_SIBLING_ROOT, path.dirname(process.cwd()), codeRoot && path.join(codeRoot, "repos", "infra"), path.dirname(ownCheckout)].filter(Boolean);
+  const checkouts = roots.map((root) => path.join(root, repo));
+  if (repo === "repo-template") checkouts.push(ownCheckout);
+  const found = checkouts.map((checkout) => path.join(checkout, directory)).find((candidate) => isFile(path.join(candidate, "package.json")));
   if (!found) throw notFound(`no sibling checkout of ${repo} for ${name}; searched ${roots.join(", ")}`);
   return found;
 }
