@@ -14,12 +14,15 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import {
   allowlistCap,
   checkDirBreadth,
   extractIssueNumber,
   isSourceFile,
   KNOWN_CLOSED_ISSUES,
+  walk,
   type DirBreadthConfig,
 } from "./index.ts";
 
@@ -168,6 +171,53 @@ try {
   });
   assert.equal(res4.ok, false);
   assert.ok(res4.violations.some((v) => v.includes("dynamically verified closed issue #99999")));
+
+  // Advisory mode: allowlist and issue state do not matter, and nothing is looked up.
+  let calls = 0;
+  const advise = (state: string) =>
+    checkDirBreadth(tmpDir, cfgDynamic, {
+      advisory: true,
+      issueLookup: () => {
+        calls += 1;
+        return { state };
+      },
+    });
+  const openResult = advise("OPEN");
+  assert.deepEqual(openResult, advise("CLOSED"));
+  assert.equal(calls, 0);
+  assert.equal(openResult.ok, true);
+  assert.deepEqual(openResult.hits, [
+    { rel: "src/exempt", count: 8 },
+    { rel: "src/overcrowded", count: 10 },
+  ]);
+
+  // The published launcher: breadth alone exits 0; broken input exits 2.
+  const launcher = fileURLToPath(new URL("../check-dir-breadth.mjs", import.meta.url));
+  const runAdvisory = () =>
+    spawnSync(process.execPath, [launcher, "--advisory"], { cwd: tmpDir, encoding: "utf8", windowsHide: true });
+  const configFile = join(tmpDir, "scripts", "dir-breadth.json");
+  mkdirSync(join(tmpDir, "scripts"));
+  writeFileSync(configFile, JSON.stringify({ maxFilesPerDir: 5, roots: ["src", "absent"] }));
+  const broad = runAdvisory();
+  assert.equal(broad.status, 0, broad.stderr);
+  assert.match(broad.stdout, /src\/overcrowded: 10 source files > 5; consider splitting/);
+
+  writeFileSync(configFile, "{ not json");
+  const malformed = runAdvisory();
+  assert.equal(malformed.status, 2);
+  assert.match(malformed.stderr, /could not check \(config .*dir-breadth\.json\)/);
+
+  // A directory where the config file belongs is a real read error (EISDIR).
+  rmSync(configFile);
+  mkdirSync(configFile);
+  const unreadable = runAdvisory();
+  assert.equal(unreadable.status, 2);
+  assert.match(unreadable.stderr, /EISDIR/);
+
+  // Advisory scanning surfaces directory read errors; the default still skips them.
+  const gone = join(tmpDir, "gone");
+  assert.throws(() => walk(gone, "gone", dummyCfg, [], true), /ENOENT/);
+  assert.doesNotThrow(() => walk(gone, "gone", dummyCfg, []));
 
   console.log("check-dir-breadth.selfcheck: ok");
 } finally {
