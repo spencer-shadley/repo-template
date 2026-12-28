@@ -11,7 +11,11 @@
  * 3. Gated peer additions: file counts in allowlisted directories cannot exceed
  *    their exact frozen ceiling.
  *
- * Exit 0 = ok, 1 = violation, 2 = config error
+ * `--advisory` (opt-in) only reports directories over the general
+ * maxFilesPerDir: it ignores the allowlist and never looks up GitHub issues.
+ *
+ * Exit 0 = ok (always for breadth alone in advisory mode), 1 = violation,
+ * 2 = config or filesystem error in advisory mode
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -69,6 +73,8 @@ export interface CheckDirBreadthResult {
   readonly hits: DirHit[];
   readonly violations: string[];
   readonly allowlisted: string[];
+  /** Present only in advisory mode: one line per directory over the general threshold. */
+  readonly advisories?: string[];
 }
 
 export type DirBreadthIssueLookup = (repo: string, issueNum: number) => { state: string } | null;
@@ -165,11 +171,13 @@ export function walk(
   dirRel: string,
   cfg: DirBreadthConfig,
   hits: DirHit[],
+  strict = false,
 ): void {
   let entries;
   try {
     entries = readdirSync(dirAbs, { withFileTypes: true });
-  } catch {
+  } catch (error) {
+    if (strict) throw error;
     return;
   }
   const files = entries.filter((e) => e.isFile() && isSourceFile(e.name));
@@ -182,7 +190,7 @@ export function walk(
     if (e.name.startsWith(".") && e.name !== ".github") continue;
     const childAbs = join(dirAbs, e.name);
     const childRel = dirRel ? `${dirRel}/${e.name}` : e.name;
-    walk(childAbs, childRel, cfg, hits);
+    walk(childAbs, childRel, cfg, hits, strict);
   }
 }
 
@@ -315,14 +323,32 @@ function evaluatePeerCaps(
   return { violations, allowlisted };
 }
 
-function collectHits(repoRoot: string, cfg: DirBreadthConfig): DirHit[] {
+function isScanRoot(abs: string, strict: boolean): boolean {
+  if (!strict) return existsSync(abs) && statSync(abs).isDirectory();
+  // existsSync hides errors such as a symlink loop; only a missing root is fine.
+  return statSync(abs, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+function collectHits(repoRoot: string, cfg: DirBreadthConfig, strict = false): DirHit[] {
   const hits: DirHit[] = [];
   for (const r of cfg.roots) {
     const abs = join(repoRoot, r);
-    if (!existsSync(abs) || !statSync(abs).isDirectory()) continue;
-    walk(abs, r.replaceAll("\\", "/"), cfg, hits);
+    if (!isScanRoot(abs, strict)) continue;
+    walk(abs, r.replaceAll("\\", "/"), cfg, hits, strict);
   }
   return hits;
+}
+
+function adviseDirBreadth(repoRoot: string, cfg: DirBreadthConfig): CheckDirBreadthResult {
+  const hits = collectHits(repoRoot, cfg, true)
+    // Code-unit order, so output does not depend on readdir order or locale.
+    .toSorted((a, b) => Number(a.rel > b.rel) - Number(a.rel < b.rel));
+  const advisories = hits.map(
+    (h) =>
+      `${h.rel}: ${String(h.count)} source files > ${String(cfg.maxFilesPerDir)}; `
+      + "consider splitting it into subdirectories by responsibility",
+  );
+  return { ok: true, hits, violations: [], allowlisted: [], advisories };
 }
 
 export function checkDirBreadth(
@@ -330,10 +356,12 @@ export function checkDirBreadth(
   customConfigPath?: string,
   options?: {
     issueLookup?: DirBreadthIssueLookup;
+    advisory?: boolean;
   },
 ): CheckDirBreadthResult {
   const repoRoot = rootDir ?? root;
   const cfg = loadConfig(customConfigPath, repoRoot);
+  if (options?.advisory) return adviseDirBreadth(repoRoot, cfg);
   const lifecycleViolations = validateAllowlistLifecycle(cfg, options);
   const hits = collectHits(repoRoot, cfg);
   const peers = evaluatePeerCaps(hits, cfg);
@@ -346,7 +374,24 @@ export function checkDirBreadth(
   };
 }
 
-export function main(): void {
+function mainAdvisory(): void {
+  let result;
+  try {
+    result = checkDirBreadth(root, configPath, { advisory: true }).advisories ?? [];
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.error(`dir-breadth: ERROR — could not check (config ${configPath}): ${detail}`);
+    process.exit(2);
+  }
+  for (const line of result) console.log(`dir-breadth: advisory: ${line}`);
+  console.log(`dir-breadth: advisory done (${String(result.length)} over threshold)`);
+}
+
+export function main(argv: readonly string[] = process.argv.slice(2)): void {
+  if (argv.includes("--advisory")) {
+    mainAdvisory();
+    return;
+  }
   const result = checkDirBreadth(root, configPath, {
     issueLookup: ghIssueStateLookup,
   });
