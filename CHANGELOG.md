@@ -7,6 +7,7 @@ one entry per user-visible or structural change.
 ## [Unreleased]
 
 ### Added
+- **Portable SKILL.md integrity check (repo-template#609, agent-orchestrator#12723).** Consumers can run `fleet-check-skill-md-integrity --root <checkout>` or import `@spencer-shadley/repo-quality/check-skill-md-integrity` to check tracked working files. MINOR.
 - **Opt-in `--advisory` mode for `check-dir-breadth` in `@spencer-shadley/repo-quality` 1.15.0 (repo-template#598, cli-wrappers#1216):** reports each directory over `maxFilesPerDir` with its file count and suggests a split by responsibility. Breadth alone exits 0, the allowlist is ignored and no GitHub issue is looked up; a config or filesystem error exits 2. The default mode is unchanged. MINOR.
 - **Opt-in `hermetic/require-hermetic-state-root` lint rule (spencer-shadley/code#18231).** Detect state-root overrides whose environment lacks an isolated `FLEET_AGENTS_TEMP` and could write receipts into host state. MINOR.
 - **Shared lint CLIs in `@spencer-shadley/repo-quality` 1.14.0 (repo-template#598, agent-orchestrator#12723):** `lint-user-surface-leaks`, `check-dir-breadth`, `repo-quality-fresh`, `force-typescript6-for-eslint`, `child-process-windows-hide`, and `latest-internal-sources` now ship from the kit so fleet repos can delete their copies. The user-surface self-test fixtures travel with the package. MINOR.
