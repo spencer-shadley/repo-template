@@ -1,6 +1,6 @@
 {
   "name": "@spencer-shadley/repo-quality",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "type": "module",
   "private": false,
   "exports": {
@@ -62,6 +62,11 @@
       "types": "./lint-user-surface-leaks/index.ts",
       "default": "./lint-user-surface-leaks/index.mjs"
     },
+    "./check-skill-md-integrity.mjs": "./check-skill-md-integrity.mjs",
+    "./check-skill-md-integrity": {
+      "types": "./check-skill-md-integrity/index.ts",
+      "default": "./check-skill-md-integrity/index.mjs"
+    },
     "./check-dir-breadth.mjs": "./check-dir-breadth.mjs",
     "./check-dir-breadth": {
       "types": "./check-dir-breadth/index.ts",
@@ -73,6 +78,7 @@
     "./latest-internal-sources.cjs": "./latest-internal-sources.cjs"
   },
   "bin": {
+    "fleet-check-skill-md-integrity": "./check-skill-md-integrity.mjs",
     "fleet-lint-changed": "./changed-lint.mjs",
     "fleet-test-affected": "./affected-tests.mjs"
   },
