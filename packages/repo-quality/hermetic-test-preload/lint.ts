@@ -117,15 +117,18 @@ export const requireHermeticStateRootRule: Rule.RuleModule = {
   },
   create(context) {
     const source = context.sourceCode;
+    function bindingDefinition(node: EsNode, name: string) {
+      let scope: ReturnType<typeof source.getScope> | null = source.getScope(node);
+      while (scope && !scope.set.has(name)) scope = scope.upper;
+      return scope?.set.get(name)?.defs[0];
+    }
+
     function helperEnv(node: EsNode): boolean {
       if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier"
           || node.property.name !== "env" || node.object.type !== "CallExpression") return false;
       const callee = node.object.callee;
       if (callee.type !== "Identifier") return false;
-      let scope: ReturnType<typeof source.getScope> | null = source.getScope(node);
-      while (scope && !scope.set.has(callee.name)) scope = scope.upper;
-      const binding = scope?.set.get(callee.name);
-      const definition = binding?.defs[0];
+      const definition = bindingDefinition(node, callee.name);
       return definition?.type === "ImportBinding" && definition.node.type === "ImportSpecifier"
         && definition.node.imported.type === "Identifier"
         && definition.node.imported.name === "buildHermeticTestEnvironment"
