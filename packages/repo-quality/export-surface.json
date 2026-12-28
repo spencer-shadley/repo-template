@@ -1,5 +1,5 @@
 {
-  "packageVersion": "1.15.0",
+  "packageVersion": "1.16.0",
   "typeExports": [
     "DEFAULT_FLEET_GLOBALS",
     "DEFAULT_FLEET_IGNORES",
@@ -26,6 +26,8 @@
     "./changed-lint.mjs",
     "./check-dir-breadth",
     "./check-dir-breadth.mjs",
+    "./check-skill-md-integrity",
+    "./check-skill-md-integrity.mjs",
     "./child-process-windows-hide.mjs",
     "./default-branch-guard",
     "./default-branch-guard.mjs",

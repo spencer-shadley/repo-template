@@ -22,7 +22,7 @@ const PACKAGES = {
   "agent-review-evidence": ["agent-review", ""],
   ...Object.fromEntries(["agent-orchestrator", "fleet-control-plane", "fleet-host-runtime", "github-gateway", "model-router", "pool-pacing", "pool-telemetry"].map((name) => [name, [name, ""]])),
 };
-const kitSiblings = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const kitSiblings = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 const notFound = (message) => Object.assign(new Error(`fleet-sibling-resolve: ${message}`), { code: "ERR_MODULE_NOT_FOUND" });
 

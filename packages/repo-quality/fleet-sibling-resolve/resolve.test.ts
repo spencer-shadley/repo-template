@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
-const hook = new URL("../fleet-sibling-resolve.mjs", import.meta.url).href;
+const hook = new URL("./register.mjs", import.meta.url).href;
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), "fleet-resolve-")));
 after(() => {
   rmSync(root, { recursive: true, force: true });
