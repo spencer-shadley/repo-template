@@ -109,7 +109,8 @@ function write(dir: string, file: string, text: string): void {
 const PASSING = (body: string): string => `import test from "node:test";\n${body}\nvoid test("passes", () => {});\n`;
 
 function withRepo(run: (fixture: Fixture) => void): void {
-  const { root, env } = buildHermeticTestEnvironment({ prefix: "rq-affected-cli-" });
+  // This fixture adds a repo above the simulated gate. Give it the runner's socket budget too.
+  const { root, env } = buildHermeticTestEnvironment({ prefix: RUNNER_PREFIX });
   try {
     const seed = path.join(root, "seed");
     mkdirSync(seed, { recursive: true });
