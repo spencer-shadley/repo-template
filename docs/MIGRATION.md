@@ -4,8 +4,9 @@ Use this when overlaying repo-template onto an existing repository. Migration is
 directory copy: existing operational truth wins, template structure fills gaps, and every intentional
 divergence is listed in the migration PR body. This playbook is template-owned and is not copied into
 consumers; they link to it here.
-For new and existing pnpm 11 or 12 repositories, set `verifyDepsBeforeRun: false` at the top level
-of the consumer’s `pnpm-workspace.yaml`. Preserve its package globs and other settings. Run
+For new and existing pnpm repositories that check dependencies before running scripts, set
+`verifyDepsBeforeRun: false` at the top level of the consumer’s `pnpm-workspace.yaml`.
+Preserve its package globs and other settings. Run
 `pnpm install --frozen-lockfile` explicitly before running scripts after a checkout update.
 
 
