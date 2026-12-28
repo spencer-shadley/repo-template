@@ -88,9 +88,67 @@ export const noUnscopedGitSpawnRule = {
         };
     },
 };
+/** A later spread can overwrite the temporary root, even in a test with a hermetic import. */
+export const requireHermeticStateRootRule = {
+    meta: {
+        type: "problem",
+        schema: [],
+        messages: {
+            missingAgentsTemp: "Set FLEET_AGENTS_TEMP in this environment. Inherited process.env can route receipts to host state.",
+        },
+    },
+    create(context) {
+        const source = context.sourceCode;
+        function bindingDefinition(node, name) {
+            let scope = source.getScope(node);
+            while (scope && !scope.set.has(name))
+                scope = scope.upper;
+            return scope?.set.get(name)?.defs[0];
+        }
+        function helperEnv(node) {
+            if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier"
+                || node.property.name !== "env" || node.object.type !== "CallExpression")
+                return false;
+            const callee = node.object.callee;
+            if (callee.type !== "Identifier")
+                return false;
+            const definition = bindingDefinition(node, callee.name);
+            return definition?.type === "ImportBinding" && definition.node.type === "ImportSpecifier"
+                && definition.node.imported.type === "Identifier"
+                && definition.node.imported.name === "buildHermeticTestEnvironment"
+                && /(?:^|\/)hermetic-test\/env(?:\.[cm]?[jt]s)?$/.test(String(definition.parent.source.value));
+        }
+        return {
+            ObjectExpression(node) {
+                let stateRoot;
+                let isolated = false;
+                for (const prop of node.properties) {
+                    if (prop.type === "SpreadElement") {
+                        isolated = helperEnv(prop.argument);
+                        continue;
+                    }
+                    const key = !prop.computed && prop.key.type === "Identifier" ? prop.key.name
+                        : prop.key.type === "Literal" ? prop.key.value : undefined;
+                    if (key === "FLEET_STATE_ROOT")
+                        stateRoot = prop;
+                    if (key === "FLEET_AGENTS_TEMP") {
+                        isolated = source.getText(prop.value) !== "process.env.FLEET_AGENTS_TEMP";
+                    }
+                }
+                if (stateRoot && !isolated)
+                    context.report({ node: stateRoot, messageId: "missingAgentsTemp" });
+            },
+            AssignmentExpression(node) {
+                if (node.left.type === "MemberExpression" && source.getText(node.left) === "process.env.FLEET_STATE_ROOT") {
+                    context.report({ node, messageId: "missingAgentsTemp" });
+                }
+            },
+        };
+    },
+};
 export const hermeticLintPlugin = {
     meta: { name: "eslint-plugin-fleet-hermetic", version: "1.0.0" },
-    rules: { "no-unscoped-git-spawn": noUnscopedGitSpawnRule },
+    rules: { "no-unscoped-git-spawn": noUnscopedGitSpawnRule, "require-hermetic-state-root": requireHermeticStateRootRule },
 };
 /** Test files that the hermetic-test rules apply to. */
 export const HERMETIC_TEST_FILES = Object.freeze([
