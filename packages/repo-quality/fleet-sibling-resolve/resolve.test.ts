@@ -107,3 +107,13 @@ void test("relative .js imports inside redirected sibling .ts sources resolve to
   assert.notEqual(broken.status, 0);
   assert.match(broken.stderr, /ERR_MODULE_NOT_FOUND/);
 });
+
+void test("prefers an existing dist/ build over non-strip-only src/ TypeScript (parameter properties)", () => {
+  const base = "built-dist/repos/infra";
+  write(`${base}/model-gateway/packages/gateway-core/package.json`, JSON.stringify({ type: "module", exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } } }));
+  write(`${base}/model-gateway/packages/gateway-core/dist/index.js`, `export const marker = "built-dist";\n`);
+  write(`${base}/model-gateway/packages/gateway-core/src/index.ts`, `export class Boom { constructor(readonly code: string) {} }\nexport const marker = "raw-src";\n`);
+  const result = load("built-dist/repos/infra/consumer", "@model-gateway/core");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "built-dist+built-dist", result.stderr);
+});
