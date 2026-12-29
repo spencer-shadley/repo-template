@@ -83,9 +83,26 @@ function resolveFleetSpecifier(specifier, conditions) {
   return pathToFileURL(file).href;
 }
 
+/** NodeNext relative `.js`/`.mjs`/`.cjs` imports inside redirected `.ts` source resolve to sibling TS source when no JS file exists. */
+function resolveRelativeTsFallback(specifier, parentURL, conditions) {
+  if (!parentURL?.startsWith("file:")) return;
+  const match = /^(\.\.?\/[^?#]+)\.(m?js|cjs)([?#].*)?$/.exec(specifier);
+  if (!match) return;
+  const parentPath = fileURLToPath(parentURL);
+  if (!/\.(?:[cm]?ts)$/.test(parentPath)) return;
+  const literal = path.resolve(path.dirname(parentPath), `${match[1]}.${match[2]}`);
+  if (isFile(literal)) return;
+  const stem = literal.slice(0, -(match[2].length + 1));
+  const exts = match[2] === "mjs" ? [".mts", ".ts"] : match[2] === "cjs" ? [".cts", ".ts"] : [".ts", ".mts"];
+  const found = exts.map((ext) => `${stem}${ext}`).find(isFile);
+  if (!found) return;
+  const suffix = conditions.includes("require") ? "" : (match[3] ?? "");
+  return `${pathToFileURL(found).href}${suffix}`;
+}
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    const url = resolveFleetSpecifier(specifier, context.conditions);
+    const url = resolveFleetSpecifier(specifier, context.conditions) ?? resolveRelativeTsFallback(specifier, context.parentURL, context.conditions);
     if (url === undefined) return nextResolve(specifier, context);
     // require() (which jiti uses for eslint.config.ts) takes a path, not a file URL.
     return nextResolve(context.conditions.includes("require") ? fileURLToPath(url) : url, context);

@@ -89,3 +89,21 @@ void test("the kit resolves itself from a checkout with any folder name", () => 
   const result = spawnSync(process.execPath, ["--import", pathToFileURL(copy).href, "main.mjs"], { cwd: path.join(root, checkout), env, encoding: "utf8", windowsHide: true });
   assert.equal(result.stdout, "own", result.stderr);
 });
+
+void test("relative .js imports inside redirected sibling .ts sources resolve to .ts without hiding real .js files", () => {
+  const base = "rel-ts/repos/infra";
+  write(`${base}/cli-wrappers/package.json`, JSON.stringify({ type: "module", exports: { "./entry": "./dist/entry.js" } }));
+  write(`${base}/cli-wrappers/src/helper.ts`, `export const fromTs: string = "ts-helper";\n`);
+  write(`${base}/cli-wrappers/src/real.js`, `export const fromJs = "real-js";\n`);
+  write(`${base}/cli-wrappers/src/real.ts`, `export const fromJs: string = "shadowed-ts";\n`);
+  write(`${base}/cli-wrappers/src/entry.ts`, `import { fromTs } from "./helper.js";\nimport { fromJs } from "./real.js";\nexport const marker: string = \`\${fromTs}:\${fromJs}\`;\n`);
+  const result = load("rel-ts/repos/infra/consumer", "@spencer-shadley/cli-wrappers/entry");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "ts-helper:real-js+ts-helper:real-js", result.stderr);
+
+  write(`${base}/cli-wrappers/src/broken.ts`, `import "./absent.js";\nexport const marker = "never";\n`);
+  write(`${base}/cli-wrappers/package.json`, JSON.stringify({ type: "module", exports: { "./entry": "./dist/entry.js", "./broken": "./dist/broken.js" } }));
+  const broken = load("rel-ts/repos/infra/consumer", "@spencer-shadley/cli-wrappers/broken");
+  assert.notEqual(broken.status, 0);
+  assert.match(broken.stderr, /ERR_MODULE_NOT_FOUND/);
+});
