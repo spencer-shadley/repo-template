@@ -55,7 +55,7 @@ function exportTarget({ exports, main }, subpath, conditions) {
   }
 }
 
-/** Source files a declared target may stand for. Build output (`dist/`, `artifacts/`) is never used. */
+/** Source files a declared target may stand for. Prefer an existing `dist/` build so unmigrated packages stay off strip-only TS source. */
 function candidates(target) {
   const relative = path.posix.normalize(target);
   const built = /^(dist|artifacts\/adoption-shell-v2)\//.exec(relative)?.[0];
@@ -63,11 +63,12 @@ function candidates(target) {
   let bases = [rest];
   if (built === "dist/") bases = [rest, `src/${rest}`, `scripts/${rest}`];
   else if (built) bases = [`packages/adoption-shell/src/${rest}`];
-  return bases.flatMap((base) => {
+  const resolved = bases.flatMap((base) => {
     const stem = /\.(mjs|js)$/.test(base) ? base.replace(/\.(mjs|js)$/, "") : undefined;
     const sources = stem === undefined ? [] : [`${stem}.ts`, `${stem}.mts`];
     return built && stem !== undefined ? sources : [...sources, base];
   });
+  return built === "dist/" ? [relative, ...resolved] : resolved;
 }
 
 function resolveFleetSpecifier(specifier, conditions) {
