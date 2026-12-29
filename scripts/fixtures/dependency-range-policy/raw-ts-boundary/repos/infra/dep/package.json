@@ -1,0 +1,6 @@
+{
+  "name": "@spencer-shadley/dep",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

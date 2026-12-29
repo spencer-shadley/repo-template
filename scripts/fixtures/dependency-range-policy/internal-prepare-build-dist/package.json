@@ -1,0 +1,10 @@
+{
+  "name": "@spencer-shadley/demo",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "pnpm run build"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

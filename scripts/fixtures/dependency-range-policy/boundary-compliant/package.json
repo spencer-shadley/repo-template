@@ -1,0 +1,20 @@
+{
+  "name": "@spencer-shadley/demo",
+  "scripts": {
+    "prepare": "husky"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ],
+    "allowBuilds": {
+      "@spencer-shadley/dep": false
+    }
+  },
+  "dependencies": {
+    "@spencer-shadley/dep": "github:spencer-shadley/dep"
+  }
+}

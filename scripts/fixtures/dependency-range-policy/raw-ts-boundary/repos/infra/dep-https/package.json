@@ -1,0 +1,4 @@
+{
+  "name": "@spencer-shadley/dep-https",
+  "main": "./src/entry.mts"
+}

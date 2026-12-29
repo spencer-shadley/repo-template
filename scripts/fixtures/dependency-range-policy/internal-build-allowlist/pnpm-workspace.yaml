@@ -1,0 +1,4 @@
+allowBuilds:
+  "@spencer-shadley/ws-enabled": true
+  "@spencer-shadley/ws-disabled": false
+  esbuild: true
