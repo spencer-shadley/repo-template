@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "@spencer-shadley/dep": "github:spencer-shadley/dep",
+    "@spencer-shadley/dep-https": "git+https://github.com/spencer-shadley/dep-https.git"
+  }
+}

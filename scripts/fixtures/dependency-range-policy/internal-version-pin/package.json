@@ -1,0 +1,1 @@
+{"dependencies":{"@spencer-shadley/cli-wrappers":"^1.2.3","@spencer-shadley/workspace-lifecycle":"1.0.0","@spencer-shadley/repo-quality":"github:spencer-shadley/repo-template#path:packages/repo-quality","fleet-control-plane":"workspace:*","github-gateway":"latest","left-pad":"^1.3.0"}}

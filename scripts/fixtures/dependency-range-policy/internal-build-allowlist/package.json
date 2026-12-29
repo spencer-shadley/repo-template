@@ -1,0 +1,13 @@
+{
+  "name": "demo",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@spencer-shadley/demo",
+      "esbuild"
+    ],
+    "allowBuilds": {
+      "x@github:spencer-shadley/x": true,
+      "@spencer-shadley/disabled": false
+    }
+  }
+}

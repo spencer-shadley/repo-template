@@ -1,0 +1,10 @@
+{
+  "name": "@spencer-shadley/demo",
+  "scripts": {
+    "prepare": "tsc -p ."
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "boundaryClass": "cli-hot-startup"
+}
