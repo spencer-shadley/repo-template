@@ -27,10 +27,27 @@ const ownCheckout = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const isFile = (file) => existsSync(file) && statSync(file).isFile();
 const notFound = (message) => Object.assign(new Error(`fleet-sibling-resolve: ${message}`), { code: "ERR_MODULE_NOT_FOUND" });
 
+/** `directory`'s parent, only in a `repos/infra` layout: the flat worktree root holds unrelated leftovers (cli-wrappers#6555). */
+function infraParent(directory) {
+  const parent = path.dirname(directory);
+  return parent.endsWith(path.join(path.sep, "repos", "infra")) ? parent : undefined;
+}
+
+/** The importing package's directory when it imports itself by name; an installed copy must not be swapped for a checkout. */
+function selfDirectory(name, parentURL) {
+  if (!parentURL?.startsWith("file:")) return;
+  let directory = path.dirname(fileURLToPath(parentURL));
+  while (!isFile(path.join(directory, "package.json"))) {
+    if (directory === path.dirname(directory)) return;
+    directory = path.dirname(directory);
+  }
+  if (JSON.parse(readFileSync(path.join(directory, "package.json"), "utf8")).name === name) return directory;
+}
+
 function packageDirectory(name, [repo, directory]) {
   const { FLEET_SIBLING_ROOT, FLEET_CODE_ROOT, CODE_ROOT } = process.env;
   const codeRoot = FLEET_CODE_ROOT || CODE_ROOT;
-  const roots = [FLEET_SIBLING_ROOT, path.dirname(process.cwd()), codeRoot && path.join(codeRoot, "repos", "infra"), path.dirname(ownCheckout)].filter(Boolean);
+  const roots = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), codeRoot && path.join(codeRoot, "repos", "infra"), infraParent(ownCheckout)].filter(Boolean);
   const checkouts = roots.map((root) => path.join(root, repo));
   if (repo === "repo-template") checkouts.push(ownCheckout);
   const found = checkouts.map((checkout) => path.join(checkout, directory)).find((candidate) => isFile(path.join(candidate, "package.json")));
@@ -71,12 +88,12 @@ function candidates(target) {
   return built === "dist/" ? [relative, ...resolved] : resolved;
 }
 
-function resolveFleetSpecifier(specifier, conditions) {
+function resolveFleetSpecifier(specifier, parentURL, conditions) {
   const parts = specifier.split("/");
   const name = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
   const location = PACKAGES[name] ?? (name.startsWith("@spencer-shadley/") ? [name.slice("@spencer-shadley/".length), ""] : undefined);
   if (!location) return;
-  const directory = packageDirectory(name, location);
+  const directory = selfDirectory(name, parentURL) ?? packageDirectory(name, location);
   const subpath = [".", ...parts.slice(name.split("/").length)].join("/");
   const target = exportTarget(JSON.parse(readFileSync(path.join(directory, "package.json"), "utf8")), subpath, conditions);
   const file = typeof target === "string" ? candidates(target).map((item) => path.join(directory, item)).find(isFile) : undefined;
@@ -103,7 +120,7 @@ function resolveRelativeTsFallback(specifier, parentURL, conditions) {
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    const url = resolveFleetSpecifier(specifier, context.conditions) ?? resolveRelativeTsFallback(specifier, context.parentURL, context.conditions);
+    const url = resolveFleetSpecifier(specifier, context.parentURL, context.conditions) ?? resolveRelativeTsFallback(specifier, context.parentURL, context.conditions);
     if (url === undefined) return nextResolve(specifier, context);
     // require() (which jiti uses for eslint.config.ts) takes a path, not a file URL.
     return nextResolve(context.conditions.includes("require") ? fileURLToPath(url) : url, context);
