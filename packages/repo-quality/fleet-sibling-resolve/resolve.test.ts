@@ -45,6 +45,24 @@ void test("resolves from an isolated worktree through FLEET_CODE_ROOT", () => {
   assert.equal(result.stdout, "canonical+canonical", result.stderr);
 });
 
+void test("a leftover checkout beside an isolated worktree never stands in for a dependency", () => {
+  sibling("flat", "leftover");
+  assert.equal(load("flat/a", "pool-pacing/policy/scope", { FLEET_CODE_ROOT: path.join(root, "code") }).stdout, "canonical+canonical");
+  const absent = load("flat/a", "pool-pacing/policy/scope");
+  assert.notEqual(absent.status, 0);
+  assert.match(absent.stderr, /no sibling checkout of pool-pacing/);
+});
+
+void test("an installed package that names itself stays inside its own copy", () => {
+  write("installed/package.json", JSON.stringify({ name: "pool-pacing", type: "module", exports: { "./policy/*": "./dist/policy/*.js" } }));
+  write("installed/dist/policy/scope.js", `export const marker = "installed";\n`);
+  write("installed/main.mjs", `import { createRequire } from "node:module";
+process.stdout.write((await import("pool-pacing/policy/scope")).marker + "+" + createRequire(new URL("package.json", import.meta.url))("pool-pacing/policy/scope").marker);`);
+  const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: path.join(root, "code"), CODE_ROOT: "" };
+  const result = spawnSync(process.execPath, ["--import", hook, "main.mjs"], { cwd: path.join(root, "installed"), env, encoding: "utf8", windowsHide: true });
+  assert.equal(result.stdout, "installed+installed", result.stderr);
+});
+
 void test("FLEET_SIBLING_ROOT wins over the other roots", () => {
   const env = { FLEET_SIBLING_ROOT: path.join(root, "immutable"), FLEET_CODE_ROOT: path.join(root, "code") };
   assert.equal(load("code/repos/infra/consumer", "pool-pacing/policy/scope", env).stdout, "immutable+immutable");
