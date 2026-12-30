@@ -16,6 +16,7 @@ one entry per user-visible or structural change.
 - **`fleet-lint-changed` and `fleet-test-affected --gate` in `@spencer-shadley/repo-quality` 1.13.0 (spencer-shadley/code#17397):** Code and Fleet Host Runtime both gated on a changed-file lint that lived only in Code, and Code ran its own copy of the affected-test selector. Both move here so Code can delete its copies. The selector also keeps the direct tests of a file that marks another with an empty `export type {} from`. Its unused `traceMap`, `inBase` and `upstream` inputs are gone; no repository passed them. MINOR.
 
 ### Fixed
+- **Process-local sibling resolution (repo-template#636, code#18402).** The resolver leaves `NODE_OPTIONS` intact. Changed lint and affected tests preload it explicitly. Other Node children that need sibling imports must pass `--import` themselves. PATCH.
 - **`fleet-sibling-resolve` no longer depends on the caller's `Array` methods for imports it does not redirect (`@spencer-shadley/repo-quality`, repo-template#630):** a test that replaced `Array.prototype.slice` with a throwing function broke its next lazy `import()`. PATCH.
 - **Migration guidance (#607).** Describe when to disable dependency checks before scripts without hard-coding the package manager version. PATCH.
 - **Linux child IPC in `@spencer-shadley/repo-quality` 1.16.1 (#607).** Shorten the affected runner and preload directory names so nested tests can start `tsx` and bind Unix sockets inside their private temp directories. PATCH.

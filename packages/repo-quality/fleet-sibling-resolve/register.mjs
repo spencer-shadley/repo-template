@@ -72,6 +72,8 @@ function exportTarget({ exports, main }, subpath, conditions) {
   }
 }
 
+// §42 code#18402 / code#18544 (expires 2027-01-15). Retire candidates and resolveRelativeTsFallback
+// per package once normal sibling discovery, declared exports and transitive imports work as written.
 /** Source files a declared target may stand for. Prefer an existing `dist/` build so unmigrated packages stay off strip-only TS source. */
 function candidates(target) {
   const relative = path.posix.normalize(target);
@@ -128,6 +130,3 @@ registerHooks({
     return nextResolve(context.conditions.indexOf("require") !== -1 ? fileURLToPath(url) : url, context);
   },
 });
-// Child processes (eslint, `node --test`) inherit the hook.
-const flag = `--import=${import.meta.url}`;
-if (!process.env.NODE_OPTIONS?.includes(flag)) process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, flag].filter(Boolean).join(" ");

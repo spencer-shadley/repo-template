@@ -81,7 +81,8 @@ const defaultEslint: Run = (repoRoot, files, timeoutMs) => {
     entry = path.join(path.dirname(createRequire(import.meta.url).resolve("eslint/package.json")), "bin", "eslint.js");
   }
   if (!existsSync(entry)) return { ok: false, stdout: "", stderr: `eslint is not installed at ${entry}`, timedOut: false };
-  return spawnText(process.execPath, [entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);
+  const hook = new URL("../fleet-sibling-resolve/register.mjs", import.meta.url);
+  return spawnText(process.execPath, ["--import", hook.href, entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);
 };
 
 const failed = (detail: string): ChangedLintVerdict => ({ verdict: "fail", exitCode: 1, detail: `${PREFIX} ${detail}` });

@@ -120,7 +120,8 @@ function runOne(file: string, options: AffectedRunOptions, cwd: string): Promise
     const started = Date.now();
     // An owner-marked root, so Workspace Lifecycle's temp janitor can tell a killed runner's root from a live one.
     const tempRoot = createHermeticRoot(tmpdir(), RUNNER_PREFIX);
-    const child = spawn(process.execPath, [...options.nodeArgs, "--test", file], {
+    const hook = new URL("../fleet-sibling-resolve/register.mjs", import.meta.url);
+    const child = spawn(process.execPath, ["--import", hook.href, ...options.nodeArgs, "--test", file], {
       cwd, env: childEnv(tempRoot), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
     });
     liveChildren.add(child);

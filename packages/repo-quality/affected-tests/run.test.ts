@@ -117,7 +117,7 @@ function withRepo(run: (fixture: Fixture) => void): void {
     mustGit(seed, env, ["init", "--initial-branch=master"]);
     write(seed, "src/core.ts", "export const core = 1;\n");
     write(seed, "src/core.test.ts", PASSING('import { core } from "./core.ts";\nvoid core;'));
-    write(seed, "src/other.test.ts", PASSING(""));
+    write(seed, "src/other.test.ts", PASSING('import.meta.resolve("@repo-template/adoption-shell/index.js");'));
     write(seed, "extra/core.test.ts", PASSING('import "../src/core.ts";'));
     write(seed, "pkg/lib/x.ts", "export const x = 1;\n");
     write(seed, "pkg/test/x.test.ts", PASSING('import "../lib/x.ts";'));

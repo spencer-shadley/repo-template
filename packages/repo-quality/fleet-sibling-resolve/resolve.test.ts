@@ -27,7 +27,7 @@ function sibling(base: string, marker: string): void {
 function load(consumer: string, specifier: string, env: Record<string, string> = {}) {
   write(`${consumer}/main.mjs`, `import { spawnSync } from "node:child_process";
 process.stdout.write((await import(${JSON.stringify(specifier)})).marker);
-spawnSync(process.execPath, ["--input-type=module", "-e", ${JSON.stringify(`process.stdout.write("+" + (await import(${JSON.stringify(specifier)})).marker)`)}], { stdio: "inherit", windowsHide: true });
+spawnSync(process.execPath, ["--import", ${JSON.stringify(hook)}, "--input-type=module", "-e", ${JSON.stringify(`process.stdout.write("+" + (await import(${JSON.stringify(specifier)})).marker)`)}], { stdio: "inherit", windowsHide: true });
 `);
   const clean = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: "", CODE_ROOT: "", ...env };
   return spawnSync(process.execPath, ["--import", hook, "main.mjs"], { cwd: path.join(root, consumer), env: clean, encoding: "utf8", windowsHide: true });
@@ -35,6 +35,20 @@ spawnSync(process.execPath, ["--input-type=module", "-e", ${JSON.stringify(`proc
 
 sibling("code/repos/infra", "canonical");
 sibling("immutable", "immutable");
+
+void test("registration preserves NODE_OPTIONS for the caller and unrelated children", () => {
+  write("options/main.mjs", `import { execFileSync } from "node:child_process";
+const child = execFileSync(process.execPath, ["-e", "process.stdout.write(JSON.stringify(process.env.NODE_OPTIONS ?? null))"], { windowsHide: true });
+process.stdout.write(JSON.stringify([process.env.NODE_OPTIONS, JSON.parse(child.toString())]));`);
+  const env = { ...process.env };
+  delete env.NODE_OPTIONS;
+  for (const options of [undefined, "", "--no-warnings"]) {
+    if (options !== undefined) env.NODE_OPTIONS = options;
+    const result = spawnSync(process.execPath, ["--import", hook, "main.mjs"], { cwd: path.join(root, "options"), env, encoding: "utf8", windowsHide: true });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, JSON.stringify([options, options]));
+  }
+});
 
 void test("resolves from a canonical repos/infra checkout", () => {
   assert.equal(load("code/repos/infra/consumer", "pool-pacing/policy/scope").stdout, "canonical+canonical");

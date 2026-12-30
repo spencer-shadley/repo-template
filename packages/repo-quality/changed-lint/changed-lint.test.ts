@@ -41,7 +41,9 @@ function withRepo(run: (fixture: Fixture) => void): void {
     symlinkSync(NODE_MODULES, path.join(repo, "node_modules"), "junction");
     git("init", "--initial-branch=master");
     write(".gitignore", "node_modules\n");
-    write("eslint.config.mjs", 'export default [{ files: ["**/*.js"], rules: { "no-debugger": "error", "no-empty": "warn" } }];\n');
+    write("eslint.config.mjs", `import.meta.resolve("@repo-template/adoption-shell/index.js");
+export default [{ files: ["**/*.js"], rules: { "no-debugger": "error", "no-empty": "warn" } }];
+`);
     write("src/a.js", "debugger;\nexport const a = 1;\n");
     git("add", ".");
     git("commit", "-m", "base");
