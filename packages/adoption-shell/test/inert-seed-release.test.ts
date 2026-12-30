@@ -133,6 +133,7 @@ void test("released inert seed passes the exact materializer and emits once in m
   assert.equal(validateMaterializerInputV2(input).ok, true);
   const result = materializeAdoptionShellV2(input);
   assert.equal(result.entries.length, payload.entryCount);
+  assert.ok(result.entries.some((entry) => entry.path === ".github/pull_request_template.md"));
   assert.equal(result.entries.some((entry) => entry.path === "CHANGELOG.md"), false);
   assert.equal(result.manifest.releaseDigest, payload.releaseDigest);
   assert.equal(result.manifest.releasePayloadDigest, payload.payloadDigest);
