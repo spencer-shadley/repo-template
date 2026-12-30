@@ -17,6 +17,7 @@ one entry per user-visible or structural change.
 
 ### Fixed
 - **Process-local sibling resolution (repo-template#636, code#18402).** The resolver leaves `NODE_OPTIONS` intact. Changed lint and affected tests forward an explicit resolver preload to ESLint and selected tests. Other Node children that need sibling imports must pass `--import` themselves. PATCH.
+- **TypeScript 7 consumers of `fleet-lint-changed` (repo-template#643).** The shared launcher preloads the TypeScript 6 ESLint hook when the consumer has a `typescript6` alias installed, so ESLint can report findings on changed lines. PATCH.
 - **`fleet-sibling-resolve` no longer depends on the caller's `Array` methods for imports it does not redirect (`@spencer-shadley/repo-quality`, repo-template#630):** a test that replaced `Array.prototype.slice` with a throwing function broke its next lazy `import()`. PATCH.
 - **Migration guidance (#607).** Describe when to disable dependency checks before scripts without hard-coding the package manager version. PATCH.
 - **Linux child IPC in `@spencer-shadley/repo-quality` 1.16.1 (#607).** Shorten the affected runner and preload directory names so nested tests can start `tsx` and bind Unix sockets inside their private temp directories. PATCH.
