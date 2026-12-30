@@ -780,8 +780,8 @@
       "path": ".runtime-artifact-registry.json",
       "kind": "file",
       "mode": "100644",
-      "sha256": "144d9e38d7d46196f36aac384b5b9b7006b070f18e918fffed0e90d3ba0bc3ce",
-      "bytes": 6282
+      "sha256": "8f68f372edd43c4c9a46df41c045e07034be6fc0b5d595b58e1ffbbe36670a84",
+      "bytes": 6004
     },
     {
       "path": ".runtime-artifact-registry.schema.json",
@@ -1333,8 +1333,8 @@
       "path": "docs/QUALITY-LINT.md",
       "kind": "file",
       "mode": "100644",
-      "sha256": "187c63b073a40e8647abfb9b233bc95ecd2282ac6e2cbadfd0f7d9e5c1b886cd",
-      "bytes": 25713
+      "sha256": "91e1970bc43f3a9bde6603e5373130921e11126997e05663c4868ae62f7da96e",
+      "bytes": 25403
     },
     {
       "path": "eslint.config.ts",
@@ -1396,8 +1396,8 @@
       "path": "scripts/verify-quality-lint-required.ts",
       "kind": "file",
       "mode": "100644",
-      "sha256": "d639483e3caf50a32aedde008d6a5afdb5360db808d9491339fe82c05ed33952",
-      "bytes": 14515
+      "sha256": "b370ff7e83794c962d7a71bc22b6b44cfaff3977d9bd13c758ef76244809fe2c",
+      "bytes": 14245
     },
     {
       "path": "tests/fixtures/user-surface-lint/allowlisted/config.json",
@@ -1549,5 +1549,5 @@
       "bytes": 507
     }
   ],
-  "manifestDigest": "bae8fd4147c3b969cc76b4321ae0eb84307cbf4e86162c8c533e7b558f59fac9"
+  "manifestDigest": "6cbf007f722fe329f25d24b891c1e006bee6d45b375f09bc4ca5781adab705b7"
 }

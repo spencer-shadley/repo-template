@@ -130,12 +130,6 @@
       "incident": "repo-template#131"
     },
     {
-      "pattern": ".ops/jscpd-ai.txt",
-      "owner": "repo-template",
-      "reason": "advisory jscpd wrapper writes the current AI duplicate-code report here so clone findings remain available without dirtying the worktree.",
-      "incident": "repo-template#152"
-    },
-    {
       "pattern": ".ops/issue-deps/**",
       "owner": "agent-orchestrator",
       "reason": "transient cache of issue dependency relationships used by queue orchestration.",

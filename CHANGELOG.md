@@ -7,6 +7,7 @@ one entry per user-visible or structural change.
 ## [Unreleased]
 
 ### Removed
+- **Automatic duplicate-code scans and the unread report file (repo-template#655, spencer-shadley/code#18586 §3):** routine verification ran an advisory scanner and persisted a report with no identified reader. Adopters remove the automatic calls, copied verify requirements and report bookkeeping after updating to `@spencer-shadley/repo-quality` 1.16.2. Manual `pnpm dup` reports to stdout. MAJOR (reverses the automatic scan requirement from #152).
 - **Retired PR form (repo-template#601, spencer-shadley/code#17397):** the PR template no longer carries the hard acceptance block; its generator, test and package script are gone, and the release ships the template without requiring the block. Adopters delete the block from their own PR template. MAJOR.
 
 ### Added
