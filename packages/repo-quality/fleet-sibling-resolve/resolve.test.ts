@@ -180,7 +180,7 @@ void test("passthrough and relative imports survive a caller that poisons Array 
   write("poisoned/warm.ts", "export {};\n");
   // The first .ts import loads Node's own type stripper, which calls Array methods itself.
   write("poisoned/main.mjs", `await import("./warm.ts");
-const names = ["map", "filter", "push", "slice", "includes", Symbol.iterator];
+const names = ["map", "filter", "join", "push", "slice", "includes", Symbol.iterator];
 const originals = new Map(names.map((name) => [name, Array.prototype[name]]));
 const specifiers = ${JSON.stringify(specifiers)};
 let loaded = 0;
