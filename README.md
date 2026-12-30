@@ -11,6 +11,7 @@ audit, the autonomous loop) rely on these paths.
 | `AGENTS.md` | THE operating manual for agents: commands, verify gate, risk tiers |
 | `docs/adr/` | Architecture Decision Records — decide-once, audit-forever |
 | `docs/QUALITY-LINT.md` | required repo-quality bootstrap, including install/check of the versioned default-branch commit guard |
+| `pnpm dup` | manual advisory duplicate-code scan with its report on stdout |
 | `docs/PACKAGE-MANAGER.md` | central latest-tracking selection, Corepack enrollment and versionless consumer acceptance |
 | packages/repo-quality/hermetic-test-preload/ | private test roots, shared sync/async writer fences and declared genuine cache-byte restore; see the hermetic lifetime contract in docs/QUALITY-LINT.md |
 | `packages/repo-quality/default-branch-guard/` | portable guard implementation used by the package export; adoption installs it into Git hooks |

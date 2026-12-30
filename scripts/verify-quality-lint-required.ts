@@ -289,9 +289,6 @@ if (!existsSync(pkgPath)) {
   if (!verifyScript.includes("knip")) {
     errors.push("package.json verify must run the kit Knip wrapper");
   }
-  if (!verifyScript.includes("dup")) {
-    errors.push("package.json verify must run the kit jscpd wrapper");
-  }
   if (!verifyScript.includes("secret:dir")) {
     errors.push("package.json verify must run the kit Betterleaks dir wrapper");
   }
@@ -300,9 +297,6 @@ if (!existsSync(pkgPath)) {
   }
   if (isTemplateRepository && !verifySelfScript.includes("knip")) {
     errors.push("template package.json verify:self must run the kit Knip wrapper");
-  }
-  if (isTemplateRepository && !verifySelfScript.includes("dup")) {
-    errors.push("template package.json verify:self must run the kit jscpd wrapper");
   }
   const kitDependency = dev[kitName];
   if (!kitDependency) {

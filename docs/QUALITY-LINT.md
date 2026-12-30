@@ -141,21 +141,18 @@ Betterleaks defaults plus this wrapper are the policy source of truth. Do not co
 additional, issue-linked allowlist/baseline entries; it must contain the tracked GitHub issue URL
 that owns each exception.
 
-## Duplicate-code scan (required, advisory v1)
+## Manual duplicate-code scan
 
-The kit owns the jscpd v5 policy and wrapper. Consumers must run it through the kit rather than
-vendoring the policy:
+Run `pnpm dup` on demand. The kit supplies the jscpd v5 wrapper and policy:
 
 ```json
 "dup": "node ./node_modules/@spencer-shadley/repo-quality/jscpd.mjs"
 ```
 
-Run `pnpm dup` in both `verify` and `verify:self` where that script exists. The scanner prints its
-AI report to stdout and writes `.ops/jscpd-ai.txt`. Clone findings are advisory in v1 and never
-fail verification; only a scanner execution failure is non-zero. A local `.jscpd.json` is not the
-policy source of truth: it may not lower `minLines` below 10 or `minTokens` below 100, and it may
-not add a fail threshold without a tracked GitHub issue URL. Promotion to fail-closed requires a
-separate issue with measured clone volume.
+The scanner prints its AI report to stdout. Clone findings are advisory. Scanner execution
+failures exit non-zero. The kit policy sets `minLines` to 10 and `minTokens` to 100. A local
+`.jscpd.json` may declare higher minimums and needs a tracked GitHub issue URL to declare a
+fail threshold.
 
 ## Required dependency (dev)
 
@@ -289,7 +286,7 @@ Only these representation-only rules are disabled by the kit: `consistent-compou
    "verify": "pnpm knip && pnpm secret:dir && pnpm lint && node scripts/verify-quality-lint-required.ts && pnpm lint:dir-breadth && …"
    ```
 4. Copy `scripts/check-dir-breadth.ts` + `scripts/dir-breadth.json` (mega-dir cap; default **25** source peers per dir).
-5. Ensure `verify` runs `pnpm knip`, `pnpm dup`, `pnpm secret:dir`, `pnpm lint`, `node scripts/verify-quality-lint-required.ts`, **and** `lint:dir-breadth`; run `pnpm secret:staged` in the land path and `pnpm secret:history` once during onboarding.
+5. Ensure `verify` runs `pnpm knip`, `pnpm secret:dir`, `pnpm lint`, `node scripts/verify-quality-lint-required.ts`, **and** `lint:dir-breadth`. Run `pnpm secret:staged` in the land path and `pnpm secret:history` once during onboarding.
 6. If the repo already has large files / wide dirs: baseline once (below) — **new** violations fail.
 7. Prefer split over suppress for anything you touch.
 
