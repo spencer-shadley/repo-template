@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -61,6 +61,40 @@ process.stdout.write((await import("pool-pacing/policy/scope")).marker + "+" + c
   const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: path.join(root, "code"), CODE_ROOT: "" };
   const result = spawnSync(process.execPath, ["--import", hook, "main.mjs"], { cwd: path.join(root, "installed"), env, encoding: "utf8", windowsHide: true });
   assert.equal(result.stdout, "installed+installed", result.stderr);
+});
+
+void test("brief compilation resolves the promoted launcher from a workspace-linked package", () => {
+  const name = "@spencer-shadley/cli-wrappers";
+  const port = `${name}/launcher-bootstrap`;
+  const entry = "dist/lib/launcher/launcher-bootstrap.js";
+  const manifest = JSON.stringify({ name, type: "module", exports: { "./launcher-bootstrap": `./${entry}` } });
+  const checkout = "brief-code/repos/infra/cli-wrappers";
+  const workspace = "promoted workspace/cli-wrappers";
+  write(`${checkout}/package.json`, manifest);
+  write(`${checkout}/${entry}`, 'export const marker = "sibling";');
+  write(`${workspace}/package.json`, manifest);
+  write(`${workspace}/${entry}`, 'export const marker = "promoted";');
+  const selected = path.join(root, "install.versions", "current", "node_modules", name);
+  mkdirSync(path.dirname(selected), { recursive: true });
+  symlinkSync(path.join(root, workspace), selected, process.platform === "win32" ? "junction" : "dir");
+
+  // Code's bootstrap uses a synthetic require rooted at the selected package's
+  // manifest, then checks the resolved entry against the real package directory.
+  const script = `
+import assert from "node:assert/strict";
+import { realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+const selected = ${JSON.stringify(selected)};
+const load = createRequire(path.join(selected, "package.json"));
+const entry = load.resolve(${JSON.stringify(port)});
+assert.equal(path.relative(realpathSync(selected), realpathSync(entry)), ${JSON.stringify(path.normalize(entry))});
+assert.equal(load(entry).marker, "promoted");
+assert.equal((await import(${JSON.stringify(port)})).marker, "sibling");
+`;
+  const env = { ...process.env, NODE_OPTIONS: `--import=${hook}`, FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: path.join(root, "brief-code"), CODE_ROOT: "" };
+  const linked = spawnSync(process.execPath, ["--input-type=module", "-e", script], { cwd: root, env, encoding: "utf8", windowsHide: true });
+  assert.equal(linked.status, 0, linked.stderr);
 });
 
 void test("FLEET_SIBLING_ROOT wins over the other roots", () => {
@@ -134,4 +168,31 @@ void test("prefers an existing dist/ build over non-strip-only src/ TypeScript (
   const result = load("built-dist/repos/infra/consumer", "@model-gateway/core");
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, "built-dist+built-dist", result.stderr);
+});
+
+void test("passthrough and relative imports survive a caller that poisons Array methods (#630)", () => {
+  write("poisoned/plain.mjs", "export const ok = 1;\n");
+  write("poisoned/helper.ts", "export const ok: number = 1;\n");
+  write("poisoned/relative.ts", `export { ok } from "./helper.js";\n`);
+  write("poisoned/node_modules/@scope/dep/package.json", JSON.stringify({ name: "@scope/dep", type: "module", exports: "./index.mjs" }));
+  write("poisoned/node_modules/@scope/dep/index.mjs", "export const ok = 1;\n");
+  const specifiers = ["node:os", pathToFileURL(path.join(root, "poisoned/plain.mjs")).href, "@scope/dep", "./relative.ts"];
+  write("poisoned/warm.ts", "export {};\n");
+  // The first .ts import loads Node's own type stripper, which calls Array methods itself.
+  write("poisoned/main.mjs", `await import("./warm.ts");
+const names = ["map", "filter", "join", "push", "slice", "includes", Symbol.iterator];
+const originals = new Map(names.map((name) => [name, Array.prototype[name]]));
+const specifiers = ${JSON.stringify(specifiers)};
+let loaded = 0;
+try {
+  for (let i = 0; i < names.length; i += 1) Array.prototype[names[i]] = () => { throw new Error("poisoned:" + String(names[i])); };
+  for (let i = 0; i < specifiers.length; i += 1) { await import(specifiers[i]); loaded += 1; }
+} finally {
+  for (let i = 0; i < names.length; i += 1) Array.prototype[names[i]] = originals.get(names[i]);
+}
+process.stdout.write(String(loaded));
+`);
+  const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: "", CODE_ROOT: "" };
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--import", hook, "main.mjs"], { cwd: path.join(root, "poisoned"), env, encoding: "utf8", windowsHide: true });
+  assert.equal(result.stdout, "4", result.stderr);
 });
