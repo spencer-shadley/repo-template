@@ -493,7 +493,8 @@ function collectBlockSection(
       idx += 1;
       continue;
     }
-    if (raw.search(/\S/u) <= 0) break;
+    const indentless = section === "onlyBuiltDependencies" && /^-\s/u.test(raw);
+    if (!indentless && raw.search(/\S/u) <= 0) break;
     idx += 1;
     applyBlockEntry(raw.trim(), section, target);
   }
@@ -536,13 +537,13 @@ export function parseWorkspaceBuilds(text: string): WorkspaceBuilds {
   let i = 0;
   while (i < lines.length) {
     const raw = stripYamlComment(lines[i] ?? "");
-    const match = raw.search(/\S/u) === 0 ? /^(allowBuilds|onlyBuiltDependencies):(.*)$/u.exec(raw) : null;
+    const match = raw.search(/\S/u) === 0 ? /^(["']?)(allowBuilds|onlyBuiltDependencies)\1:(.*)$/u.exec(raw) : null;
     if (!match) {
       i += 1;
       continue;
     }
-    const section = match[1] === "allowBuilds" ? "allowBuilds" : "onlyBuiltDependencies";
-    const next = parseWorkspaceSectionValue(lines, i, section, (match[2] ?? "").trim(), result);
+    const section = match[2] === "allowBuilds" ? "allowBuilds" : "onlyBuiltDependencies";
+    const next = parseWorkspaceSectionValue(lines, i, section, (match[3] ?? "").trim(), result);
     if (next === null) return { allowBuilds: {}, onlyBuiltDependencies: [] };
     i = next + 1;
   }
@@ -1631,8 +1632,15 @@ function readJsStringLiteral(source: string, start: number): { value: string | n
   }
 }
 
+function readPatternLiteral(source: string, index: number): { value: string | null; nextIndex: number } {
+  const ch = source[index];
+  if (ch === '"' || ch === "'") return readJsStringLiteral(source, index);
+  const literal = /^\/((?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+)\/(?:iu?|ui?)?/u.exec(source.slice(index));
+  return { value: literal?.[1] ?? null, nextIndex: index + (literal?.[0].length ?? 0) };
+}
+
 /**
- * Extract `export const NO_PINS_MECHANISM_PATTERNS = [...]` string literals directly from Code's
+ * Extract `export const NO_PINS_MECHANISM_PATTERNS = [...]` string or regexp literals directly from Code's
  * retirement-registry-data.ts without importing or duplicating Code's fleet-law list.
  */
 export function extractNoPinsMechanismPatterns(source: string): string[] {
@@ -1640,23 +1648,35 @@ export function extractNoPinsMechanismPatterns(source: string): string[] {
   if (!decl) return [];
   let i = decl.index + decl[0].length;
   const patterns: string[] = [];
+  let expectValue = true;
   while (i < source.length) {
-    const ch = source[i];
-    if (ch === "]") break;
+    const ch = source[i] ?? "";
+    if (ch === "]") return patterns;
     const afterComment = skipJsComment(source, i);
-    if (afterComment !== null) {
-      i = afterComment;
+    if (afterComment !== null || /\s/u.test(ch)) {
+      i = afterComment ?? i + 1;
       continue;
     }
-    if (ch === '"' || ch === "'") {
-      const token = readJsStringLiteral(source, i);
-      if (token.value !== null) patterns.push(token.value);
-      i = token.nextIndex;
+    if (!expectValue) {
+      if (ch !== ",") return [];
+      expectValue = true;
+      i += 1;
       continue;
     }
-    i += 1;
+    const token = readPatternLiteral(source, i);
+    if (!token.value) return [];
+    patterns.push(token.value);
+    i = token.nextIndex;
+    expectValue = false;
   }
-  return patterns;
+  return [];
+}
+
+function afterCharacterClass(source: string, index: number): number {
+  while (index < source.length && source[index] !== "]") {
+    index += source[index] === "\\" ? 2 : 1;
+  }
+  return index + 1;
 }
 
 /** Extract plain literal substrings (length >= 6) from a regex source without backtracking. */
@@ -1677,16 +1697,13 @@ function literalNeedlesFromRegex(source: string): string[] {
     }
     if (ch === "[") {
       flush();
-      i += 1;
-      while (i < source.length && source[i] !== "]") {
-        i += source[i] === "\\" ? 2 : 1;
-      }
-      i += 1;
+      i = afterCharacterClass(source, i + 1);
       continue;
     }
     if ("()|+*?{}".includes(ch)) {
       flush();
-      i += 1;
+      // Group prefixes are syntax, including the colon before the first alternative.
+      i += ["(?:", "(?=", "(?!"].includes(source.slice(i, i + 3)) ? 3 : 1;
       continue;
     }
     current += ch;
@@ -1704,10 +1721,9 @@ function mechanismNeedles(patterns: readonly string[]): string[] {
   return [...needles];
 }
 
-function collectMechanismMatches(stdout: string, patterns: readonly string[]): Finding[] {
-  const regexes = patterns.map((source) => new RegExp(source, "iu"));
+function collectMechanismMatches(stdout: string, regexes: readonly RegExp[]): Finding[] {
   const findings: Finding[] = [];
-  for (const row of stdout.split("\n")) {
+  for (const row of stdout.split(/\r?\n/u)) {
     if (!row) continue;
     const match = /^([^:]+):(\d+):(.*)$/u.exec(row);
     if (!match) continue;
@@ -1729,15 +1745,17 @@ function collectMechanismMatches(stdout: string, patterns: readonly string[]): F
 export function scanNoPinsMechanisms(root: string): Finding[] {
   const registryPath = path.join(root, "tools/checks/repo/integrity/meta/retirement-registry-data.ts");
   if (!existsSync(registryPath)) return [];
-  let patterns: string[];
+  let regexes: RegExp[];
   try {
-    patterns = extractNoPinsMechanismPatterns(readFileSync(registryPath, "utf8"));
+    const patterns = extractNoPinsMechanismPatterns(readFileSync(registryPath, "utf8"));
+    if (!patterns.length) throw new Error("missing patterns");
+    regexes = patterns.map((pattern) => new RegExp(pattern, "iu"));
   } catch {
-    return [{ code: "no-pins-mechanism-unreadable", detail: `could not read ${registryPath}` }];
+    return [{ code: "no-pins-mechanism-unreadable", detail: `could not read or parse ${registryPath}` }];
   }
-  const needles = mechanismNeedles(patterns);
-  if (patterns.length === 0 || needles.length === 0) return [];
-  const args = ["-C", root, "grep", "-n", "-I", "-F", "--full-name"];
+  const needles = mechanismNeedles(regexes.map((re) => re.source));
+  if (!needles.length) return [{ code: "no-pins-mechanism-unreadable", detail: `no searchable patterns in ${registryPath}` }];
+  const args = ["-C", root, "grep", "-n", "-I", "-i", "-F", "--full-name"];
   for (const needle of needles) args.push("-e", needle);
   args.push("--", ".", ":(exclude)repos/**", ...MECHANISM_SCAN_EXEMPT.map((file) => `:(exclude)${file}`));
   const listed = spawnSync("git", args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, windowsHide: true });
@@ -1750,7 +1768,7 @@ export function scanNoPinsMechanisms(root: string): Finding[] {
     ];
   }
   if (listed.status === 1 || !listed.stdout) return [];
-  return collectMechanismMatches(listed.stdout, patterns);
+  return collectMechanismMatches(listed.stdout, regexes);
 }
 
 interface CliFlags {

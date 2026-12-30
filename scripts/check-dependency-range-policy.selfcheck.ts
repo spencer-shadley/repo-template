@@ -196,6 +196,8 @@ function testWorkspaceBuildKeyParsing(): void {
     ),
     ["esbuild", "@s/x@git+ssh://h/x.git", "koffi", "y@z#abc1234"],
   );
+  assert.deepEqual(workspaceBuildKeys("onlyBuiltDependencies:\n- x@github:o/r#abc1234\nother:\n  - ignored\n"), ["x@github:o/r#abc1234"]);
+  assert.deepEqual(workspaceBuildKeys("'allowBuilds':\n  esbuild: true\nother:\n  allowBuilds: {}\n"), ["esbuild"]);
   const parsed = parseWorkspaceBuilds('allowBuilds: {"@spencer-shadley/a": true, "@spencer-shadley/b": false}\n');
   assert.equal(parsed.allowBuilds["@spencer-shadley/a"], true);
   assert.equal(parsed.allowBuilds["@spencer-shadley/b"], false);
@@ -306,10 +308,13 @@ function assertCanaryBuildSignalsAndDivergent(root: string, repo: string, manife
     [
       "packages:",
       '  - "packages/*"',
-      "allowBuilds:",
+      '"allowBuilds":',
       "  esbuild: true",
       `  "@repo-template/adoption-shell@https://codeload.github.com/o/r/tar.gz/${sha}": true`,
       "  '@spencer-shadley/x@git+ssh://git@github.com/o/x.git': true",
+      "onlyBuiltDependencies:",
+      "- esbuild",
+      "- '@spencer-shadley/indentless'",
       "minimumReleaseAge: 10080",
       "",
     ].join("\n"),
@@ -326,6 +331,7 @@ function assertCanaryBuildSignalsAndDivergent(root: string, repo: string, manife
     "commit-keyed-allow-builds|pnpm.onlyBuiltDependencies",
     "exact-engine-pin|devEngines.runtime(node).version",
     "exact-external-pin|dependencies",
+    "internal-build-allowlist|allowBuilds",
     "internal-build-allowlist|allowBuilds",
     "upper-bound-engine-pin|devEngines.packageManager(pnpm).version",
   ]);
@@ -433,6 +439,17 @@ function testMechanismScannerExtraction(): void {
       mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
       writeFileSync(path.join(root, rel), body);
     };
+    write("package.json", "{}");
+    for (const yaml of [
+      "onlyBuiltDependencies:\n- ",
+      "'allowBuilds':\n  ",
+    ]) {
+      const suffix = yaml.endsWith("- ") ? "" : ": true";
+      write("pnpm-workspace.yaml", yaml + "'x@github:o/r#abc1234'" + suffix);
+      assert.deepEqual(evaluateRoot(root).map((f) => f.code), ["commit-keyed-allow-builds"]);
+      write("pnpm-workspace.yaml", yaml + "esbuild" + suffix);
+      assert.deepEqual(evaluateRoot(root), []);
+    }
     const sha40 = "a".repeat(40);
     write("tools/checks/repo/integrity/meta/retirement-registry-data.ts", sampleRegistry);
     write("docs/evict.md", `runtime/synthetic-pin-${sha40}/current.json\n`);
@@ -451,6 +468,21 @@ function testMechanismScannerExtraction(): void {
       .map((finding) => finding.field?.split(":", 1)[0])
       .toSorted((a, b) => (a ?? "").localeCompare(b ?? ""));
     assert.deepEqual(found, ["docs/chosen.md", "docs/short.md"]);
+    const registry = "tools/checks/repo/integrity/meta/retirement-registry-data.ts";
+    const prefix = "export const NO_PINS_MECHANISM_PATTERNS = ";
+    for (const bad of ["[]", "unknown", '["valid-token", unknown]', '["invalid["]', '["valid-token"']) {
+      write(registry, prefix + bad);
+      assert.deepEqual(scanNoPinsMechanisms(root).map((f) => f.code), ["no-pins-mechanism-unreadable"]);
+    }
+    const pattern = String.raw`\b(?:converge-serve-pin|ao-invoke-serve-pin)\b`;
+    for (const literal of [JSON.stringify(pattern), `/${pattern}/iu`]) {
+      write(registry, prefix + `[${literal}];`);
+      for (const end of ["\n", "\r\n"]) {
+        write("docs/group.md", ["converge-serve-pin", "ao-invoke-serve-pin", "xconverge-serve-pin", ""].join(end));
+        assert.equal(git(["add", "docs/group.md"]).status, 0);
+        assert.deepEqual(scanNoPinsMechanisms(root).map((f) => f.field), ["docs/group.md:1", "docs/group.md:2"]);
+      }
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
