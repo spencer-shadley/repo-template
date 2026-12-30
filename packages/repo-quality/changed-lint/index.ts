@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { siblingImportArgs } from "../fleet-sibling-resolve/child.ts";
 
 const PREFIX = "changed-source-eslint:";
 const LINTABLE = /\.[cm]?[jt]sx?$/i;
@@ -82,7 +83,7 @@ const defaultEslint: Run = (repoRoot, files, timeoutMs) => {
   }
   if (!existsSync(entry)) return { ok: false, stdout: "", stderr: `eslint is not installed at ${entry}`, timedOut: false };
   // Match consumers that build with TS7 while ESLint needs the TS6 compiler API.
-  const preload: string[] = [];
+  const preload = siblingImportArgs();
   if (existsSync(path.join(repoRoot, "node_modules", "typescript6"))) {
     preload.push("--import", new URL("../force-typescript6-for-eslint.mjs", import.meta.url).href);
   }
