@@ -169,3 +169,30 @@ void test("prefers an existing dist/ build over non-strip-only src/ TypeScript (
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, "built-dist+built-dist", result.stderr);
 });
+
+void test("passthrough and relative imports survive a caller that poisons Array methods (#630)", () => {
+  write("poisoned/plain.mjs", "export const ok = 1;\n");
+  write("poisoned/helper.ts", "export const ok: number = 1;\n");
+  write("poisoned/relative.ts", `export { ok } from "./helper.js";\n`);
+  write("poisoned/node_modules/@scope/dep/package.json", JSON.stringify({ name: "@scope/dep", type: "module", exports: "./index.mjs" }));
+  write("poisoned/node_modules/@scope/dep/index.mjs", "export const ok = 1;\n");
+  const specifiers = ["node:os", pathToFileURL(path.join(root, "poisoned/plain.mjs")).href, "@scope/dep", "./relative.ts"];
+  write("poisoned/warm.ts", "export {};\n");
+  // The first .ts import loads Node's own type stripper, which calls Array methods itself.
+  write("poisoned/main.mjs", `await import("./warm.ts");
+const names = ["map", "filter", "join", "push", "slice", "includes", Symbol.iterator];
+const originals = new Map(names.map((name) => [name, Array.prototype[name]]));
+const specifiers = ${JSON.stringify(specifiers)};
+let loaded = 0;
+try {
+  for (let i = 0; i < names.length; i += 1) Array.prototype[names[i]] = () => { throw new Error("poisoned:" + String(names[i])); };
+  for (let i = 0; i < specifiers.length; i += 1) { await import(specifiers[i]); loaded += 1; }
+} finally {
+  for (let i = 0; i < names.length; i += 1) Array.prototype[names[i]] = originals.get(names[i]);
+}
+process.stdout.write(String(loaded));
+`);
+  const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: "", CODE_ROOT: "" };
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--import", hook, "main.mjs"], { cwd: path.join(root, "poisoned"), env, encoding: "utf8", windowsHide: true });
+  assert.equal(result.stdout, "4", result.stderr);
+});
