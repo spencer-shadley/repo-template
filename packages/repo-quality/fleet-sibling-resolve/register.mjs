@@ -88,13 +88,14 @@ function candidates(target) {
   return built === "dist/" ? [relative, ...resolved] : resolved;
 }
 
+// This hook sees every import, and a caller may have replaced Array methods (#630): a specifier that is
+// passed through must not touch any, so the package name comes from a regex.
 function resolveFleetSpecifier(specifier, parentURL, conditions) {
-  const parts = specifier.split("/");
-  const name = parts.slice(0, specifier.startsWith("@") ? 2 : 1).join("/");
-  const location = PACKAGES[name] ?? (name.startsWith("@spencer-shadley/") ? [name.slice("@spencer-shadley/".length), ""] : undefined);
+  const name = /^(?:@[^/]*\/)?[^/]*/.exec(specifier)[0];
+  const location = (Object.hasOwn(PACKAGES, name) ? PACKAGES[name] : undefined) ?? (name.startsWith("@spencer-shadley/") ? [name.slice("@spencer-shadley/".length), ""] : undefined);
   if (!location) return;
   const directory = selfDirectory(name, parentURL) ?? packageDirectory(name, location);
-  const subpath = [".", ...parts.slice(name.split("/").length)].join("/");
+  const subpath = `.${specifier.slice(name.length)}`;
   const target = exportTarget(JSON.parse(readFileSync(path.join(directory, "package.json"), "utf8")), subpath, conditions);
   const file = typeof target === "string" ? candidates(target).map((item) => path.join(directory, item)).find(isFile) : undefined;
   if (!file) throw notFound(`${specifier} has no source for subpath "${subpath}" in ${directory}`);
@@ -111,10 +112,11 @@ function resolveRelativeTsFallback(specifier, parentURL, conditions) {
   const literal = path.resolve(path.dirname(parentPath), `${match[1]}.${match[2]}`);
   if (isFile(literal)) return;
   const stem = literal.slice(0, -(match[2].length + 1));
-  const exts = match[2] === "mjs" ? [".mts", ".ts"] : match[2] === "cjs" ? [".cts", ".ts"] : [".ts", ".mts"];
-  const found = exts.map((ext) => `${stem}${ext}`).find(isFile);
+  const preferred = `${stem}${match[2] === "mjs" ? ".mts" : match[2] === "cjs" ? ".cts" : ".ts"}`;
+  const other = `${stem}${match[2] === "js" ? ".mts" : ".ts"}`;
+  const found = isFile(preferred) ? preferred : isFile(other) ? other : undefined;
   if (!found) return;
-  const suffix = conditions.includes("require") ? "" : (match[3] ?? "");
+  const suffix = conditions.indexOf("require") !== -1 ? "" : (match[3] ?? "");
   return `${pathToFileURL(found).href}${suffix}`;
 }
 
@@ -123,7 +125,7 @@ registerHooks({
     const url = resolveFleetSpecifier(specifier, context.parentURL, context.conditions) ?? resolveRelativeTsFallback(specifier, context.parentURL, context.conditions);
     if (url === undefined) return nextResolve(specifier, context);
     // require() (which jiti uses for eslint.config.ts) takes a path, not a file URL.
-    return nextResolve(context.conditions.includes("require") ? fileURLToPath(url) : url, context);
+    return nextResolve(context.conditions.indexOf("require") !== -1 ? fileURLToPath(url) : url, context);
   },
 });
 // Child processes (eslint, `node --test`) inherit the hook.
