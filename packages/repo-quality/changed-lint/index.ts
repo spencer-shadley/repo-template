@@ -9,6 +9,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { siblingImportArgs } from "../fleet-sibling-resolve/child.ts";
 
 const PREFIX = "changed-source-eslint:";
 const LINTABLE = /\.[cm]?[jt]sx?$/i;
@@ -81,8 +82,7 @@ const defaultEslint: Run = (repoRoot, files, timeoutMs) => {
     entry = path.join(path.dirname(createRequire(import.meta.url).resolve("eslint/package.json")), "bin", "eslint.js");
   }
   if (!existsSync(entry)) return { ok: false, stdout: "", stderr: `eslint is not installed at ${entry}`, timedOut: false };
-  const hook = new URL("../fleet-sibling-resolve/register.mjs", import.meta.url);
-  return spawnText(process.execPath, ["--import", hook.href, entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);
+  return spawnText(process.execPath, [...siblingImportArgs(), entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);
 };
 
 const failed = (detail: string): ChangedLintVerdict => ({ verdict: "fail", exitCode: 1, detail: `${PREFIX} ${detail}` });

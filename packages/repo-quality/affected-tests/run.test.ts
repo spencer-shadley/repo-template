@@ -117,7 +117,7 @@ function withRepo(run: (fixture: Fixture) => void): void {
     mustGit(seed, env, ["init", "--initial-branch=master"]);
     write(seed, "src/core.ts", "export const core = 1;\n");
     write(seed, "src/core.test.ts", PASSING('import { core } from "./core.ts";\nvoid core;'));
-    write(seed, "src/other.test.ts", PASSING('import.meta.resolve("@repo-template/adoption-shell/index.js");'));
+    write(seed, "src/other.test.ts", PASSING(""));
     write(seed, "extra/core.test.ts", PASSING('import "../src/core.ts";'));
     write(seed, "pkg/lib/x.ts", "export const x = 1;\n");
     write(seed, "pkg/test/x.test.ts", PASSING('import "../lib/x.ts";'));
@@ -133,10 +133,25 @@ function withRepo(run: (fixture: Fixture) => void): void {
   }
 }
 
-function cli(cwd: string, env: NodeJS.ProcessEnv, args: string[]): { status: number | null; out: string } {
-  const result = spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: "utf8", timeout: 120_000 });
+function cli(cwd: string, env: NodeJS.ProcessEnv, args: string[], nodeArgs: string[] = []): { status: number | null; out: string } {
+  const result = spawnSync(process.execPath, [...nodeArgs, CLI, ...args], { cwd, env, encoding: "utf8", timeout: 120_000 });
   return { status: result.status, out: `${result.stdout}${result.stderr}` };
 }
+
+void test("cli: tests use installed packages by default and sibling resolution on explicit opt-in", () => {
+  withRepo(({ clone, env }) => {
+    write(clone, "node_modules/pool-pacing/index.js", "module.exports = 'installed';");
+    write(clone, "src/installed.test.ts", PASSING(`import assert from "node:assert/strict";
+import marker from "pool-pacing";
+assert.equal(marker, "installed");`));
+    const installed = cli(clone, env, ["--files", "src/installed.test.ts"]);
+    assert.equal(installed.status, 0, installed.out);
+    write(clone, "src/sibling.test.ts", PASSING('import.meta.resolve("@repo-template/adoption-shell/index.js");'));
+    const hook = new URL("../fleet-sibling-resolve/register.mjs", import.meta.url);
+    const sibling = cli(clone, env, ["--files", "src/sibling.test.ts"], [`--import=${hook.href}`]);
+    assert.equal(sibling.status, 0, sibling.out);
+  });
+});
 
 void test("cli: a clean tree selects nothing and exits 0", () => {
   withRepo(({ env, clone }) => {

@@ -26,7 +26,7 @@ function mustGit(cwd: string, hermeticEnv: NodeJS.ProcessEnv, args: string[]): v
 }
 
 /** A repository whose real ESLint config refuses `debugger`, with `src/a.js` committed on master. */
-function withRepo(run: (fixture: Fixture) => void): void {
+function withRepo(run: (fixture: Fixture) => void, nodeArgs: string[] = []): void {
   const { root, env } = buildHermeticTestEnvironment({ prefix: "rq-changed-lint-" });
   try {
     const repo = path.join(root, "repo");
@@ -41,9 +41,7 @@ function withRepo(run: (fixture: Fixture) => void): void {
     symlinkSync(NODE_MODULES, path.join(repo, "node_modules"), "junction");
     git("init", "--initial-branch=master");
     write(".gitignore", "node_modules\n");
-    write("eslint.config.mjs", `import.meta.resolve("@repo-template/adoption-shell/index.js");
-export default [{ files: ["**/*.js"], rules: { "no-debugger": "error", "no-empty": "warn" } }];
-`);
+    write("eslint.config.mjs", 'export default [{ files: ["**/*.js"], rules: { "no-debugger": "error", "no-empty": "warn" } }];\n');
     write("src/a.js", "debugger;\nexport const a = 1;\n");
     git("add", ".");
     git("commit", "-m", "base");
@@ -51,7 +49,7 @@ export default [{ files: ["**/*.js"], rules: { "no-debugger": "error", "no-empty
     run({
       repo, git, write,
       lint: (...args) => {
-        const result = spawnSync(process.execPath, [CLI, "--base", "master", ...args], { cwd: repo, env, encoding: "utf8", timeout: 120_000 });
+        const result = spawnSync(process.execPath, [...nodeArgs, CLI, "--base", "master", ...args], { cwd: repo, env, encoding: "utf8", timeout: 120_000 });
         return { status: result.status, out: `${result.stdout}${result.stderr}` };
       },
     });
@@ -62,6 +60,9 @@ export default [{ files: ["**/*.js"], rules: { "no-debugger": "error", "no-empty
 
 void test("cli: an error on an added line fails; the same error on an old line, and warnings, do not", () => {
   withRepo(({ git, write, lint }) => {
+    write("eslint.config.mjs", `import.meta.resolve("@repo-template/adoption-shell/index.js");
+export default [{ rules: { "no-debugger": "error", "no-empty": "warn" } }];
+`);
     write("src/a.js", "debugger;\nexport const a = 1;\nif (a) {}\n");
     git("commit", "-am", "add a clean line");
     const clean = lint("src/a.js", "README.md");
@@ -73,7 +74,7 @@ void test("cli: an error on an added line fails; the same error on an old line, 
     const refused = lint("src/a.js");
     assert.equal(refused.status, 1, refused.out);
     assert.match(refused.out, /^changed-source-eslint: 1 new error\(s\) on added lines\n {2}src\/a\.js:3 no-debugger /);
-  });
+  }, ["--import", new URL("../fleet-sibling-resolve/register.mjs", import.meta.url).href]);
 });
 
 void test("cli: every line of a new file counts, committed or untracked, whatever its name", () => {

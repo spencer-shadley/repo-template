@@ -12,6 +12,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { globSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
+import { siblingImportArgs } from "../fleet-sibling-resolve/child.mjs";
 import { createHermeticRoot, removeOwnedHermeticRoot, RUNNER_PREFIX } from "../hermetic-test-preload/lifetime.mjs";
 import { FLEET_TEST_AFFECTED_USAGE, parseAffectedArgs, toRunPath, UsageError } from "./args.mjs";
 import { baseRerunFiles, selectionLine, stageLine } from "./gate.mjs";
@@ -110,8 +111,7 @@ function runOne(file, options, cwd) {
         const started = Date.now();
         // An owner-marked root, so Workspace Lifecycle's temp janitor can tell a killed runner's root from a live one.
         const tempRoot = createHermeticRoot(tmpdir(), RUNNER_PREFIX);
-        const hook = new URL("../fleet-sibling-resolve/register.mjs", import.meta.url);
-        const child = spawn(process.execPath, ["--import", hook.href, ...options.nodeArgs, "--test", file], {
+        const child = spawn(process.execPath, [...siblingImportArgs(), ...options.nodeArgs, "--test", file], {
             cwd, env: childEnv(tempRoot), stdio: ["ignore", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32",
         });
         liveChildren.add(child);
