@@ -42,7 +42,12 @@ const defaultEslint = (repoRoot, files, timeoutMs) => {
     }
     if (!existsSync(entry))
         return { ok: false, stdout: "", stderr: `eslint is not installed at ${entry}`, timedOut: false };
-    return spawnText(process.execPath, [entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);
+    // Match consumers that build with TS7 while ESLint needs the TS6 compiler API.
+    const preload = [];
+    if (existsSync(path.join(repoRoot, "node_modules", "typescript6"))) {
+        preload.push("--import", new URL("../force-typescript6-for-eslint.mjs", import.meta.url).href);
+    }
+    return spawnText(process.execPath, [...preload, entry, "-f", "json", "--no-error-on-unmatched-pattern", ...files], repoRoot, timeoutMs);
 };
 const failed = (detail) => ({ verdict: "fail", exitCode: 1, detail: `${PREFIX} ${detail}` });
 const unable = (detail) => ({ verdict: "could-not-execute", exitCode: 2, detail: `${PREFIX} UNABLE: ${detail}` });
