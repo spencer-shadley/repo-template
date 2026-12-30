@@ -16,7 +16,7 @@ import {
   type ReleasePayloadEntryDraftV2,
   type TemplateReleaseCandidateInput,
   type TemplateReleaseEvidence,
-} from "../../../artifacts/adoption-shell-v2/index.js";
+} from "../src/index.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 

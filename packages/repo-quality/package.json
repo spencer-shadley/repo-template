@@ -1,6 +1,6 @@
 {
   "name": "@spencer-shadley/repo-quality",
-  "version": "1.15.1",
+  "version": "1.16.1",
   "type": "module",
   "private": false,
   "exports": {
@@ -62,6 +62,11 @@
       "types": "./lint-user-surface-leaks/index.ts",
       "default": "./lint-user-surface-leaks/index.mjs"
     },
+    "./check-skill-md-integrity.mjs": "./check-skill-md-integrity.mjs",
+    "./check-skill-md-integrity": {
+      "types": "./check-skill-md-integrity/index.ts",
+      "default": "./check-skill-md-integrity/index.mjs"
+    },
     "./check-dir-breadth.mjs": "./check-dir-breadth.mjs",
     "./check-dir-breadth": {
       "types": "./check-dir-breadth/index.ts",
@@ -70,9 +75,11 @@
     "./repo-quality-fresh.mjs": "./repo-quality-fresh.mjs",
     "./force-typescript6-for-eslint.mjs": "./force-typescript6-for-eslint.mjs",
     "./child-process-windows-hide.mjs": "./child-process-windows-hide.mjs",
-    "./latest-internal-sources.cjs": "./latest-internal-sources.cjs"
+    "./latest-internal-sources.cjs": "./latest-internal-sources.cjs",
+    "./fleet-sibling-resolve.mjs": "./fleet-sibling-resolve/register.mjs"
   },
   "bin": {
+    "fleet-check-skill-md-integrity": "./check-skill-md-integrity.mjs",
     "fleet-lint-changed": "./changed-lint.mjs",
     "fleet-test-affected": "./affected-tests.mjs"
   },

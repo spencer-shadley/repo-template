@@ -1,0 +1,10 @@
+{
+  "name": "@spencer-shadley/demo",
+  "scripts": {
+    "build": "node --experimental-strip-types contracts/floating-release.ts",
+    "prepare": "node --experimental-strip-types tools/prep.ts && pnpm run build"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

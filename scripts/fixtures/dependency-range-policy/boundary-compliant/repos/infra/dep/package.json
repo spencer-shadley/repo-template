@@ -1,0 +1,9 @@
+{
+  "name": "@spencer-shadley/dep",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  }
+}
