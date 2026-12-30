@@ -6,12 +6,12 @@
  */
 import { tmpdir } from "node:os";
 import { applyHermeticTestEnvironment, sweepDeadHermeticRoots } from "./env.ts";
+import { PRELOAD_PREFIX } from "./lifetime.ts";
 
-const PREFIX = "fleet-hermetic-preload-";
 // Reclaim roots whose test process was killed before its exit hook ran, including the builder's default prefix
 // (code#13858).
-for (const prefix of [PREFIX, "fleet-hermetic-test-"]) sweepDeadHermeticRoots(tmpdir(), prefix);
-export const HERMETIC_TEST_ROOT = applyHermeticTestEnvironment({ prefix: PREFIX });
+for (const prefix of [PRELOAD_PREFIX, "fleet-hermetic-test-"]) sweepDeadHermeticRoots(tmpdir(), prefix);
+export const HERMETIC_TEST_ROOT = applyHermeticTestEnvironment({ prefix: PRELOAD_PREFIX });
 
 export {
   HERMETIC_OWNER_MARKER,

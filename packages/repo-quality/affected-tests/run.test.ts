@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { RUNNER_PREFIX } from "../hermetic-test-preload/lifetime.ts";
 import { buildHermeticTestEnvironment } from "../hermetic-test-preload/env.ts";
 import { parseAffectedArgs, parseRunMap, toRunPath, UsageError } from "./args.ts";
 import { parsePorcelainZ } from "./git.ts";
@@ -108,7 +109,8 @@ function write(dir: string, file: string, text: string): void {
 const PASSING = (body: string): string => `import test from "node:test";\n${body}\nvoid test("passes", () => {});\n`;
 
 function withRepo(run: (fixture: Fixture) => void): void {
-  const { root, env } = buildHermeticTestEnvironment({ prefix: "rq-affected-cli-" });
+  // This fixture adds a repo above the simulated gate. Give it the runner's socket budget too.
+  const { root, env } = buildHermeticTestEnvironment({ prefix: RUNNER_PREFIX });
   try {
     const seed = path.join(root, "seed");
     mkdirSync(seed, { recursive: true });
@@ -189,11 +191,42 @@ writeFileSync(${JSON.stringify(record)}, mkdtempSync(join(tmpdir(), "leaky-")) +
     const result = cli(clone, env, ["--files", "src/leaks.test.ts"]);
     assert.equal(result.status, 0, result.out);
     const [leaked = "", marked] = readFileSync(record, "utf8").split("|", 2);
-    assert.match(path.basename(path.dirname(leaked)), /^fleet-hermetic-test-/, leaked);
+    const shared = env["TMPDIR"] ?? "";
+    assert.equal(path.dirname(path.dirname(leaked)), shared, leaked);
+    assert.ok(path.basename(path.dirname(leaked)).startsWith(RUNNER_PREFIX), leaked);
     assert.equal(marked, "true", "the janitor can tell the live root by its owner marker");
     assert.equal(existsSync(path.dirname(leaked)), false, "the child's temp root goes when the child ends");
-    const shared = env["TMPDIR"] ?? "";
-    assert.deepEqual(readdirSync(shared).filter((name) => name.startsWith("leaky-") || name.startsWith("fleet-hermetic-test-")), []);
+    assert.deepEqual(readdirSync(shared).filter((name) => name.startsWith("leaky-") || name.startsWith(RUNNER_PREFIX)), []);
+  });
+});
+
+void test("Linux: the runner and preload leave room for child IPC under the gate temp root", { skip: process.platform !== "linux" }, () => {
+  withRepo(({ clone, env }) => {
+    const preload = new URL("../hermetic-test-preload/preload.mjs", import.meta.url);
+    const shared = env["TMPDIR"];
+    assert.ok(shared);
+    write(clone, "src/ipc.test.ts", PASSING(`import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:net";
+import { once } from "node:events";
+const temp = tmpdir();
+assert.ok(temp.startsWith(${JSON.stringify(shared + path.sep)}));
+mkdirSync(join(temp, "tsx-1000"));
+const ipc = join(temp, "tsx-1000", "1093338.pipe");
+const daemon = join(mkdtempSync(join(temp, "socks-cli-")), "tailscaled.sock");
+for (const socket of [ipc, daemon]) {
+  assert.ok(Buffer.byteLength(socket) <= 107, socket);
+  const server = createServer();
+  server.listen(socket);
+  await once(server, "listening");
+  assert.ok(existsSync(socket));
+  server.close();
+  await once(server, "close");
+}`));
+    const result = cli(clone, env, ["--node-arg=--import=" + preload.href, "--files", "src/ipc.test.ts"]);
+    assert.equal(result.status, 0, result.out);
   });
 });
 

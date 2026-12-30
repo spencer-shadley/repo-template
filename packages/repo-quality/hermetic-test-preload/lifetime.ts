@@ -10,6 +10,11 @@ import path from "node:path";
 import { isMainThread } from "node:worker_threads";
 import { capturePnpmCacheBytes, restorePnpmCacheBytes, type HermeticPnpmCacheBinding, type HermeticPnpmCacheSnapshot } from "./pnpm-cache.ts";
 
+// Linux sun_path has 107 usable bytes shared by the gate, runner, preload and child IPC name.
+// Keep both mkdtemp suffixes (and separate owners) even when Code uses its longer local preload.
+const compactPrefix = "rq";
+export const RUNNER_PREFIX = process.platform === "linux" ? compactPrefix : "fleet-hermetic-test-";
+export const PRELOAD_PREFIX = process.platform === "linux" ? compactPrefix : "fleet-hermetic-preload-";
 export const HERMETIC_OWNER_MARKER = ".fleet-hermetic-owner";
 /** Retained for compatibility; age no longer grants scope-empty proof. */
 export const HERMETIC_SWEEP_MIN_AGE_MS = 6 * 60 * 60_000;
@@ -210,6 +215,7 @@ function sameProcessDescendant(root: string): boolean {
 }
 function childEntryVeto(directory: string, entry: Dirent): boolean {
   if (entry.name === HERMETIC_OWNER_MARKER) return false;
+  if (entry.name.startsWith(compactPrefix) && /^[a-zA-Z0-9]{6}$/u.test(entry.name.slice(compactPrefix.length))) return true;
   if (entry.name.startsWith("fleet-hermetic-preload-") || entry.name.startsWith("fleet-hermetic-test-")) return true;
   if (!entry.isDirectory() || entry.isSymbolicLink()) return false;
   try {
