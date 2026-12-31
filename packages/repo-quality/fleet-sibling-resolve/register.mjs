@@ -33,21 +33,23 @@ function infraParent(directory) {
   return parent.endsWith(path.join(path.sep, "repos", "infra")) ? parent : undefined;
 }
 
-/** The importing package's directory when it imports itself by name; an installed copy must not be swapped for a checkout. */
-function selfDirectory(name, parentURL) {
+/** The importing file's own package directory. */
+function importerDirectory(parentURL) {
   if (!parentURL?.startsWith("file:")) return;
   let directory = path.dirname(fileURLToPath(parentURL));
   while (!isFile(path.join(directory, "package.json"))) {
     if (directory === path.dirname(directory)) return;
     directory = path.dirname(directory);
   }
-  if (JSON.parse(readFileSync(path.join(directory, "package.json"), "utf8")).name === name) return directory;
+  return directory;
 }
 
-function packageDirectory(name, [repo, directory]) {
+function packageDirectory(name, [repo, directory], importer) {
+  // A package that imports itself by name stays inside its own copy; an installed copy must not be swapped for a checkout.
+  if (importer && JSON.parse(readFileSync(path.join(importer, "package.json"), "utf8")).name === name) return importer;
   const { FLEET_SIBLING_ROOT, FLEET_CODE_ROOT, CODE_ROOT } = process.env;
   const codeRoot = FLEET_CODE_ROOT || CODE_ROOT;
-  const roots = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), codeRoot && path.join(codeRoot, "repos", "infra"), infraParent(ownCheckout)].filter(Boolean);
+  const roots = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), importer && infraParent(importer), codeRoot && path.join(codeRoot, "repos", "infra"), infraParent(ownCheckout)].filter(Boolean);
   const checkouts = roots.map((root) => path.join(root, repo));
   if (repo === "repo-template") checkouts.push(ownCheckout);
   const found = checkouts.map((checkout) => path.join(checkout, directory)).find((candidate) => isFile(path.join(candidate, "package.json")));
@@ -96,7 +98,7 @@ function resolveFleetSpecifier(specifier, parentURL, conditions) {
   const name = /^(?:@[^/]*\/)?[^/]*/.exec(specifier)[0];
   const location = (Object.hasOwn(PACKAGES, name) ? PACKAGES[name] : undefined) ?? (name.startsWith("@spencer-shadley/") ? [name.slice("@spencer-shadley/".length), ""] : undefined);
   if (!location) return;
-  const directory = selfDirectory(name, parentURL) ?? packageDirectory(name, location);
+  const directory = packageDirectory(name, location, importerDirectory(parentURL));
   const subpath = `.${specifier.slice(name.length)}`;
   const target = exportTarget(JSON.parse(readFileSync(path.join(directory, "package.json"), "utf8")), subpath, conditions);
   const file = typeof target === "string" ? candidates(target).map((item) => path.join(directory, item)).find(isFile) : undefined;
