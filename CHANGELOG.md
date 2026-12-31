@@ -20,6 +20,7 @@ one entry per user-visible or structural change.
 - **`fleet-lint-changed` and `fleet-test-affected --gate` in `@spencer-shadley/repo-quality` 1.13.0 (spencer-shadley/code#17397):** Code and Fleet Host Runtime both gated on a changed-file lint that lived only in Code, and Code ran its own copy of the affected-test selector. Both move here so Code can delete its copies. The selector also keeps the direct tests of a file that marks another with an empty `export type {} from`. Its unused `traceMap`, `inBase` and `upstream` inputs are gone; no repository passed them. MINOR.
 
 ### Fixed
+- **Siblings beside the importer come first (`@spencer-shadley/repo-quality`, spencer-shadley/code#18543).** A file inside a private Code checkout now resolves fleet packages to the checkouts beside it, not to the host's Code checkout named by `CODE_ROOT`. PATCH.
 
 - Restore grouped no-pins matches on LF and CRLF, fail closed on invalid registries, and recognize quoted workspace keys and indentless build lists (Refs #628, #622).
 
