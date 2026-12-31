@@ -153,6 +153,7 @@ async function verifyWithPublishedProducer(source: ReleaseSource, head: string, 
     if (JSON.stringify(checked["manifest"]) !== JSON.stringify(manifest)) return fail("producer result changed manifest identity");
     return checked["manifest"];
   } finally {
+    // @fleet-allow-raw-delete: teardown of the verifier's temp directory this process created
     rmSync(dir, { recursive: true, force: true });
   }
 }

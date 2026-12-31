@@ -25,6 +25,7 @@ export default [
       "packages/repo-quality/todo-issue-link/**",
       "packages/repo-quality/check-dir-breadth/**",
       "packages/repo-quality/child-process-windows-hide/**",
+      "packages/repo-quality/raw-delete-guard/**",
       "packages/repo-quality/force-typescript6-for-eslint/**",
       "packages/repo-quality/lint-user-surface-leaks/**",
       "packages/repo-quality/repo-quality-fresh/**",

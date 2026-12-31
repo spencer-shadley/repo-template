@@ -176,6 +176,7 @@ function selfTest(): void {
     if (dirErrors.every((e) => !e.includes("found inside the repository checkout"))) {
       throw new Error("self-test failed: existing in-repo .pnpm-store directory was not detected");
     }
+    // @fleet-allow-raw-delete: reset of the fake repo fixture this self-test created
     rmSync(join(fakeRepo, ".pnpm-store"), { recursive: true, force: true });
 
     // 5. In-repo .gitignore ignore for .pnpm-store is rejected
@@ -208,6 +209,7 @@ function selfTest(): void {
 
     console.log("check-package-manager-store: self-test passed");
   } finally {
+    // @fleet-allow-raw-delete: teardown of this self-test's temp directory
     rmSync(tempDir, { recursive: true, force: true });
   }
 }
