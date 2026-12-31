@@ -46,6 +46,7 @@ function treeWithGeneratedEntrypoints(sourceCommit: string): string {
     }
     return git(["write-tree"], env);
   } finally {
+    // @fleet-allow-raw-delete: teardown of the scratch git index directory this process created
     rmSync(scratch, { recursive: true, force: true });
   }
 }

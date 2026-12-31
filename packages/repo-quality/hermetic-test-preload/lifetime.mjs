@@ -285,8 +285,10 @@ export function removeOwnedHermeticRoot(root) {
         return false;
     try {
         for (const name of readdirSync(root)) {
-            if (name !== HERMETIC_OWNER_MARKER)
+            if (name !== HERMETIC_OWNER_MARKER) {
+                // @fleet-allow-raw-delete: teardown of a hermetic test root this process owns (owner marker checked above)
                 rmSync(path.join(root, name), { recursive: true, force: true });
+            }
         }
         rmSync(path.join(root, HERMETIC_OWNER_MARKER));
         rmdirSync(root);

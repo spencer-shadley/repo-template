@@ -41,6 +41,7 @@ function npmCommand(args: string[], stdio: "inherit" | "pipe"): string {
 }
 
 function testInstall(url: string, artifactCommit: string, isRemote: boolean) {
+  // @fleet-allow-raw-delete: reset of the consumer install root this run owns
   rmSync(consumerRoot, { recursive: true, force: true });
   mkdirSync(consumerRoot, { recursive: true });
 
@@ -80,7 +81,7 @@ function testInstall(url: string, artifactCommit: string, isRemote: boolean) {
     );
   }
   const exports = readRecord(installedPackage["exports"], `${packageName} exports`);
-  for (const requiredExport of [".", "./knip.mjs", "./jscpd.mjs", "./secret-scan.mjs", "./todo-issue-link.mjs", "./docs-only-gate.mjs", "./hermetic-test-preload.mjs", "./default-branch-guard.mjs", "./affected-tests.mjs", "./changed-lint.mjs", "./lint-user-surface-leaks.mjs", "./check-dir-breadth.mjs", "./check-skill-md-integrity.mjs", "./repo-quality-fresh.mjs", "./force-typescript6-for-eslint.mjs", "./child-process-windows-hide.mjs", "./latest-internal-sources.cjs"]) {
+  for (const requiredExport of [".", "./knip.mjs", "./jscpd.mjs", "./secret-scan.mjs", "./todo-issue-link.mjs", "./docs-only-gate.mjs", "./hermetic-test-preload.mjs", "./default-branch-guard.mjs", "./affected-tests.mjs", "./changed-lint.mjs", "./lint-user-surface-leaks.mjs", "./check-dir-breadth.mjs", "./check-skill-md-integrity.mjs", "./repo-quality-fresh.mjs", "./force-typescript6-for-eslint.mjs", "./child-process-windows-hide.mjs", "./raw-delete-guard.mjs", "./latest-internal-sources.cjs"]) {
     if (!(requiredExport in exports)) throw new TypeError(`${packageName} is missing export ${requiredExport}`);
   }
 
@@ -142,5 +143,6 @@ try {
 
   console.log(`repo-quality npm Git artifact conformance passed (${packageName}@${packageVersion} ${artifactCommit})`);
 } finally {
+  // @fleet-allow-raw-delete: teardown of this run's scratch root
   rmSync(scratchRoot, { recursive: true, force: true });
 }

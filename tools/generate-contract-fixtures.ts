@@ -402,7 +402,9 @@ export function generateContractFixtures(
 ): void {
   const fixtureRoot = path.join(contractRoot, "fixtures");
   const goldenRoot = path.join(contractRoot, "golden");
+  // @fleet-allow-raw-delete: regenerates the fixtures directory from scratch; regenerable output only
   fs.rmSync(fixtureRoot, { recursive: true, force: true });
+  // @fleet-allow-raw-delete: regenerates the golden directory from scratch; regenerable output only
   fs.rmSync(goldenRoot, { recursive: true, force: true });
 
   writeContractFixtures(fixtureRoot);
