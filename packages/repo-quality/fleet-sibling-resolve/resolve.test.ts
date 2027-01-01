@@ -217,3 +217,24 @@ process.stdout.write(String(loaded));
   const result = spawnSync(process.execPath, ["--experimental-strip-types", "--import", hook, "main.mjs"], { cwd: path.join(root, "poisoned"), env, encoding: "utf8", windowsHide: true });
   assert.equal(result.stdout, "4", result.stderr);
 });
+
+void test("a resolved sibling subpath loads while a caller poisons Array methods (#630)", () => {
+  // A built dist/*.js keeps the sibling off the TypeScript stripper, which itself calls Array methods on first load.
+  write("code/repos/infra/pool-pacing/dist/policy/scope.js", "export const marker = \"canonical\";\n");
+  write("poisoned-sibling/warm.ts", "export {};\n");
+  write("poisoned-sibling/main.mjs", `await import("./warm.ts");
+const names = ["map", "filter", "join", "push", "slice", "includes", "find", "flatMap", "indexOf", Symbol.iterator];
+const originals = new Map(names.map((name) => [name, Array.prototype[name]]));
+let marker;
+try {
+  for (let i = 0; i < names.length; i += 1) Array.prototype[names[i]] = () => { throw new Error("poisoned:" + String(names[i])); };
+  marker = (await import("@spencer-shadley/pool-pacing/policy/scope")).marker;
+} finally {
+  for (let i = 0; i < names.length; i += 1) Array.prototype[names[i]] = originals.get(names[i]);
+}
+process.stdout.write(marker);
+`);
+  const env = { ...process.env, NODE_OPTIONS: "", FLEET_SIBLING_ROOT: "", FLEET_CODE_ROOT: path.join(root, "code"), CODE_ROOT: "" };
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", "--import", hook, "main.mjs"], { cwd: path.join(root, "poisoned-sibling"), env, encoding: "utf8", windowsHide: true });
+  assert.equal(result.stdout, "canonical", result.stderr);
+});

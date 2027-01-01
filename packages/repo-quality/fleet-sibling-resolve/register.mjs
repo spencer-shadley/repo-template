@@ -30,47 +30,70 @@ const notFound = (message) => Object.assign(new Error(`fleet-sibling-resolve: ${
 /** `directory`'s parent, only in a `repos/infra` layout: the flat worktree root holds unrelated leftovers (cli-wrappers#6555). */
 function infraParent(directory) {
   const parent = path.dirname(directory);
-  return parent.endsWith(path.join(path.sep, "repos", "infra")) ? parent : undefined;
+  return parent.endsWith(`${path.sep}repos${path.sep}infra`) ? parent : undefined;
+}
+
+// A caller may replace Array.prototype methods (#630), and `for...of`, spread and destructuring use Symbol.iterator, so
+// everything on the resolution path walks indexes. `path.join` calls Array.prototype.push; `path.resolve` calls none.
+/** Appends `items` to `target` by index. */
+function appendAll(target, items) {
+  for (let i = 0; i < items.length; i += 1) target[target.length] = items[i];
+  return target;
+}
+function hasCondition(conditions, wanted) {
+  for (let i = 0; i < conditions.length; i += 1) if (conditions[i] === wanted) return true;
+  return false;
 }
 
 /** The importing file's own package directory. */
 function importerDirectory(parentURL) {
   if (!parentURL?.startsWith("file:")) return;
   let directory = path.dirname(fileURLToPath(parentURL));
-  while (!isFile(path.join(directory, "package.json"))) {
+  while (!isFile(path.resolve(directory, "package.json"))) {
     if (directory === path.dirname(directory)) return;
     directory = path.dirname(directory);
   }
   return directory;
 }
 
-function packageDirectory(name, [repo, directory], importer) {
+function packageDirectory(name, location, importer) {
   // A package that imports itself by name stays inside its own copy; an installed copy must not be swapped for a checkout.
-  if (importer && JSON.parse(readFileSync(path.join(importer, "package.json"), "utf8")).name === name) return importer;
+  if (importer && JSON.parse(readFileSync(path.resolve(importer, "package.json"), "utf8")).name === name) return importer;
+  const repo = location[0];
   const { FLEET_SIBLING_ROOT, FLEET_CODE_ROOT, CODE_ROOT } = process.env;
   const codeRoot = FLEET_CODE_ROOT || CODE_ROOT;
-  const roots = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), importer && infraParent(importer), codeRoot && path.join(codeRoot, "repos", "infra"), infraParent(ownCheckout)].filter(Boolean);
-  const checkouts = roots.map((root) => path.join(root, repo));
-  if (repo === "repo-template") checkouts.push(ownCheckout);
-  const found = checkouts.map((checkout) => path.join(checkout, directory)).find((candidate) => isFile(path.join(candidate, "package.json")));
-  if (!found) throw notFound(`no sibling checkout of ${repo} for ${name}; searched ${roots.join(", ")}`);
-  return found;
+  const roots = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), importer && infraParent(importer), codeRoot && path.resolve(codeRoot, "repos", "infra"), infraParent(ownCheckout)];
+  let searched = "";
+  for (let i = 0; i <= roots.length; i += 1) {
+    const checkout = i < roots.length ? roots[i] && path.resolve(roots[i], repo) : repo === "repo-template" && ownCheckout;
+    if (!checkout) continue;
+    const candidate = path.resolve(checkout, location[1]);
+    if (isFile(path.resolve(candidate, "package.json"))) return candidate;
+    searched += (searched && ", ") + path.dirname(checkout);
+  }
+  throw notFound(`no sibling checkout of ${repo} for ${name}; searched ${searched}`);
 }
 
 function pick(target, conditions) {
   if (typeof target !== "object" || target === null) return target;
-  const key = Object.keys(target).find((condition) => condition === "default" || conditions.includes(condition));
-  if (key !== undefined) return pick(target[key], conditions);
+  const keys = Object.keys(target);
+  for (let i = 0; i < keys.length; i += 1) {
+    if (keys[i] === "default" || hasCondition(conditions, keys[i])) return pick(target[keys[i]], conditions);
+  }
 }
 
 function exportTarget({ exports, main }, subpath, conditions) {
   if (exports === undefined) return subpath === "." ? (main ?? "index.js") : subpath;
   const map = typeof exports === "string" || !Object.keys(exports)[0]?.startsWith(".") ? { ".": exports } : exports;
   if (Object.hasOwn(map, subpath)) return pick(map[subpath], conditions);
-  for (const [key, value] of Object.entries(map)) {
-    const [head, tail] = key.split("*", 2);
+  const keys = Object.keys(map);
+  for (let i = 0; i < keys.length; i += 1) {
+    const key = keys[i];
+    const parts = key.split("*", 2);
+    const head = parts[0];
+    const tail = parts[1];
     if (tail === undefined || !subpath.startsWith(head) || !subpath.endsWith(tail)) continue;
-    return pick(value, conditions)?.replaceAll("*", subpath.slice(head.length, subpath.length - tail.length));
+    return pick(map[key], conditions)?.replaceAll("*", subpath.slice(head.length, subpath.length - tail.length));
   }
 }
 
@@ -84,12 +107,15 @@ function candidates(target) {
   let bases = [rest];
   if (built === "dist/") bases = [rest, `src/${rest}`, `scripts/${rest}`];
   else if (built) bases = [`packages/adoption-shell/src/${rest}`];
-  const resolved = bases.flatMap((base) => {
+  const resolved = [];
+  for (let i = 0; i < bases.length; i += 1) {
+    const base = bases[i];
     const stem = /\.(mjs|js)$/.test(base) ? base.replace(/\.(mjs|js)$/, "") : undefined;
     const sources = stem === undefined ? [] : [`${stem}.ts`, `${stem}.mts`];
-    return built && stem !== undefined ? sources : [...sources, base];
-  });
-  return built === "dist/" ? [relative, ...resolved] : resolved;
+    appendAll(resolved, sources);
+    if (!(built && stem !== undefined)) resolved[resolved.length] = base;
+  }
+  return built === "dist/" ? appendAll([relative], resolved) : resolved;
 }
 
 // This hook sees every import, and a caller may have replaced Array methods (#630): a specifier that is
@@ -100,8 +126,15 @@ function resolveFleetSpecifier(specifier, parentURL, conditions) {
   if (!location) return;
   const directory = packageDirectory(name, location, importerDirectory(parentURL));
   const subpath = `.${specifier.slice(name.length)}`;
-  const target = exportTarget(JSON.parse(readFileSync(path.join(directory, "package.json"), "utf8")), subpath, conditions);
-  const file = typeof target === "string" ? candidates(target).map((item) => path.join(directory, item)).find(isFile) : undefined;
+  const target = exportTarget(JSON.parse(readFileSync(path.resolve(directory, "package.json"), "utf8")), subpath, conditions);
+  let file;
+  if (typeof target === "string") {
+    const options = candidates(target);
+    for (let i = 0; i < options.length && file === undefined; i += 1) {
+      const candidate = path.resolve(directory, options[i]);
+      if (isFile(candidate)) file = candidate;
+    }
+  }
   if (!file) throw notFound(`${specifier} has no source for subpath "${subpath}" in ${directory}`);
   return pathToFileURL(file).href;
 }
@@ -120,7 +153,7 @@ function resolveRelativeTsFallback(specifier, parentURL, conditions) {
   const other = `${stem}${match[2] === "js" ? ".mts" : ".ts"}`;
   const found = isFile(preferred) ? preferred : isFile(other) ? other : undefined;
   if (!found) return;
-  const suffix = conditions.indexOf("require") !== -1 ? "" : (match[3] ?? "");
+  const suffix = hasCondition(conditions, "require") ? "" : (match[3] ?? "");
   return `${pathToFileURL(found).href}${suffix}`;
 }
 
@@ -129,6 +162,6 @@ registerHooks({
     const url = resolveFleetSpecifier(specifier, context.parentURL, context.conditions) ?? resolveRelativeTsFallback(specifier, context.parentURL, context.conditions);
     if (url === undefined) return nextResolve(specifier, context);
     // require() (which jiti uses for eslint.config.ts) takes a path, not a file URL.
-    return nextResolve(context.conditions.indexOf("require") !== -1 ? fileURLToPath(url) : url, context);
+    return nextResolve(hasCondition(context.conditions, "require") ? fileURLToPath(url) : url, context);
   },
 });
