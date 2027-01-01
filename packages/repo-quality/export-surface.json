@@ -48,6 +48,7 @@
     "./lint-user-surface-leaks.mjs",
     "./package-manager-selection.json",
     "./quality-lint-simple-diff.json",
+    "./raw-delete-guard.mjs",
     "./repo-quality-fresh.mjs",
     "./secret-scan.mjs",
     "./todo-issue-link",

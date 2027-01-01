@@ -1302,6 +1302,7 @@ function fileOneBoundaryGroup(
     }
     return "filed";
   } finally {
+    // @fleet-allow-raw-delete: teardown of a temp directory this process created for a probe
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -1432,6 +1433,7 @@ export function githubArchived(repoDir: string): boolean {
   } finally {
     if (dir !== "") {
       try {
+        // @fleet-allow-raw-delete: teardown of a temp directory this process created for a probe
         rmSync(dir, { recursive: true, force: true });
       } catch { /* a failed probe keeps the finding */ }
     }

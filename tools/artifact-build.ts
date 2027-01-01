@@ -234,6 +234,7 @@ function controlledBuildRootFromConfig(): string {
 function cleanPreparedBuild(): void {
   if (!fs.existsSync(buildConfigPath)) return;
   const ownedRoot = controlledBuildRootFromConfig();
+  // @fleet-allow-raw-delete: removes the controlled build root named by the prepared config this tool wrote
   fs.rmSync(ownedRoot, { recursive: true, force: true });
   fs.rmSync(buildConfigPath, { force: true });
 }
@@ -676,6 +677,7 @@ async function smokeDeclaredClosure(manifest: ArtifactManifest): Promise<void> {
       throw new Error("declared-closure consumer materialization smoke failed");
     }
   } finally {
+    // @fleet-allow-raw-delete: teardown of the ownedTemp directory this run created
     fs.rmSync(ownedTemp, { recursive: true, force: true });
   }
 }
@@ -782,6 +784,7 @@ function writeCommitted(emittedRoot: string): void {
   const rows = [...mapEmittedPaths(emittedRoot)].sort((left, right) =>
     compare(left.artifactRelative, right.artifactRelative),
   );
+  // @fleet-allow-raw-delete: regenerates the committed artifact root from scratch; rows are rewritten right after
   fs.rmSync(artifactRoot, { recursive: true, force: true });
   fs.mkdirSync(artifactRoot, { recursive: true });
   for (const row of rows) {
@@ -854,6 +857,7 @@ async function main(): Promise<void> {
       checkLiveRules(emittedRoot, generatedContractRoot, expectedManifest);
     }
   } finally {
+    // @fleet-allow-raw-delete: teardown of the ownedTemp directory this run created
     fs.rmSync(ownedTemp, { recursive: true, force: true });
     fs.rmSync(buildConfigPath, { force: true });
   }

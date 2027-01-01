@@ -55,5 +55,6 @@ try {
     if (result.status !== 0) process.exitCode = result.status ?? 1;
   }
 } finally {
+  // @fleet-allow-raw-delete: teardown of the knip config temp directory this process created
   rmSync(configDirectory, { force: true, recursive: true });
 }

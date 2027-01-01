@@ -1340,8 +1340,8 @@
       "path": "eslint.config.ts",
       "kind": "file",
       "mode": "100644",
-      "sha256": "4d175d1a7dcc9ebf49bc0beb328cf4286020f30607f26e4140503edb88e91198",
-      "bytes": 4975
+      "sha256": "0be439c2151d142f7d157e1b99082521ae75497ab40accbc15717ff5091789d6",
+      "bytes": 5026
     },
     {
       "path": "local-ci.json",
@@ -1389,8 +1389,8 @@
       "path": "scripts/proof-of-detection/run-meta-gate.ts",
       "kind": "file",
       "mode": "100644",
-      "sha256": "29c479142dfbb5d28f70b90220d629c0f8bdcf3145b26eaf3639124273f86721",
-      "bytes": 15741
+      "sha256": "2a6bac33fd3ce3844c386163812c05c770ea1152af420148a78883255b422d91",
+      "bytes": 15826
     },
     {
       "path": "scripts/verify-quality-lint-required.ts",
@@ -1549,5 +1549,5 @@
       "bytes": 507
     }
   ],
-  "manifestDigest": "6cbf007f722fe329f25d24b891c1e006bee6d45b375f09bc4ca5781adab705b7"
+  "manifestDigest": "dba8909b40df54a811914c72913c60385753e4a9dce022d165cce0065ef95c21"
 }

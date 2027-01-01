@@ -361,6 +361,7 @@ function selfTest(): void {
       throw new Error("self-test failed: planted fixture was not restored after the hex-only run");
     }
   } finally {
+    // @fleet-allow-raw-delete: teardown of the ownedTemp directory this run created
     fs.rmSync(ownedTemp, { recursive: true, force: true });
   }
 

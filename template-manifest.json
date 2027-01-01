@@ -455,6 +455,8 @@
   "packages/repo-quality/check-skill-md-integrity/check-skill-md-integrity.test.ts": "self",
   "packages/repo-quality/child-process-windows-hide/scan.ts": "self",
   "packages/repo-quality/child-process-windows-hide/scan.mjs": "self",
+  "packages/repo-quality/raw-delete-guard/scan.ts": "self",
+  "packages/repo-quality/raw-delete-guard/scan.mjs": "self",
   "packages/repo-quality/force-typescript6-for-eslint/index.ts": "self",
   "packages/repo-quality/force-typescript6-for-eslint/index.mjs": "self",
   "packages/repo-quality/lint-user-surface-leaks/cli.ts": "self",

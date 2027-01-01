@@ -67,6 +67,13 @@ void test("a leftover checkout beside an isolated worktree never stands in for a
   assert.match(absent.stderr, /no sibling checkout of pool-pacing/);
 });
 
+void test("an importer in a private Code checkout uses the siblings beside it, not the host's", () => {
+  sibling("private/repos/infra", "private");
+  write("private/repos/infra/consumer/package.json", JSON.stringify({ name: "consumer", type: "module" }));
+  write("private/repos/infra/consumer/lib.mjs", `export { marker } from "pool-pacing/policy/scope";\n`);
+  assert.equal(load("private", "./repos/infra/consumer/lib.mjs", { CODE_ROOT: path.join(root, "code") }).stdout, "private+private");
+});
+
 void test("an installed package that names itself stays inside its own copy", () => {
   write("installed/package.json", JSON.stringify({ name: "pool-pacing", type: "module", exports: { "./policy/*": "./dist/policy/*.js" } }));
   write("installed/dist/policy/scope.js", `export const marker = "installed";\n`);

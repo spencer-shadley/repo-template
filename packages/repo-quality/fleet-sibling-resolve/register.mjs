@@ -30,20 +30,11 @@ const notFound = (message) => Object.assign(new Error(`fleet-sibling-resolve: ${
 /** `directory`'s parent, only in a `repos/infra` layout: the flat worktree root holds unrelated leftovers (cli-wrappers#6555). */
 function infraParent(directory) {
   const parent = path.dirname(directory);
-  return parent.endsWith(under(path.sep, "repos", "infra")) ? parent : undefined;
+  return parent.endsWith(`${path.sep}repos${path.sep}infra`) ? parent : undefined;
 }
 
-// A caller may replace Array.prototype methods (#630), and `for...of`, spread and destructuring use Symbol.iterator.
-// Every helper on the resolution path therefore walks indexes and never calls an Array method.
-/** `path.join` without Array methods: Node's own join calls Array.prototype.push, which a caller may replace (#630). */
-function under(...parts) {
-  let joined = "";
-  for (let i = 0; i < parts.length; i += 1) {
-    if (parts[i] === "") continue;
-    joined = joined === "" ? parts[i] : `${joined.replace(/[\\/]+$/, "")}${path.sep}${parts[i].replace(/^[\\/]+/, "")}`;
-  }
-  return joined;
-}
+// A caller may replace Array.prototype methods (#630), and `for...of`, spread and destructuring use Symbol.iterator, so
+// everything on the resolution path walks indexes. `path.join` calls Array.prototype.push; `path.resolve` calls none.
 /** Appends `items` to `target` by index. */
 function appendAll(target, items) {
   for (let i = 0; i < items.length; i += 1) target[target.length] = items[i];
@@ -54,33 +45,31 @@ function hasCondition(conditions, wanted) {
   return false;
 }
 
-/** The importing package's directory when it imports itself by name; an installed copy must not be swapped for a checkout. */
-function selfDirectory(name, parentURL) {
+/** The importing file's own package directory. */
+function importerDirectory(parentURL) {
   if (!parentURL?.startsWith("file:")) return;
   let directory = path.dirname(fileURLToPath(parentURL));
-  while (!isFile(under(directory, "package.json"))) {
+  while (!isFile(path.resolve(directory, "package.json"))) {
     if (directory === path.dirname(directory)) return;
     directory = path.dirname(directory);
   }
-  if (JSON.parse(readFileSync(under(directory, "package.json"), "utf8")).name === name) return directory;
+  return directory;
 }
 
-function packageDirectory(name, location) {
+function packageDirectory(name, location, importer) {
+  // A package that imports itself by name stays inside its own copy; an installed copy must not be swapped for a checkout.
+  if (importer && JSON.parse(readFileSync(path.resolve(importer, "package.json"), "utf8")).name === name) return importer;
   const repo = location[0];
-  const directory = location[1];
   const { FLEET_SIBLING_ROOT, FLEET_CODE_ROOT, CODE_ROOT } = process.env;
   const codeRoot = FLEET_CODE_ROOT || CODE_ROOT;
-  const rootCandidates = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), codeRoot && under(codeRoot, "repos", "infra"), infraParent(ownCheckout)];
-  const roots = [];
-  for (let i = 0; i < rootCandidates.length; i += 1) if (rootCandidates[i]) roots[roots.length] = rootCandidates[i];
-  const checkouts = [];
-  for (let i = 0; i < roots.length; i += 1) checkouts[checkouts.length] = under(roots[i], repo);
-  if (repo === "repo-template") checkouts[checkouts.length] = ownCheckout;
+  const roots = [FLEET_SIBLING_ROOT, infraParent(process.cwd()), importer && infraParent(importer), codeRoot && path.resolve(codeRoot, "repos", "infra"), infraParent(ownCheckout)];
   let searched = "";
-  for (let i = 0; i < roots.length; i += 1) searched += (i === 0 ? "" : ", ") + roots[i];
-  for (let i = 0; i < checkouts.length; i += 1) {
-    const candidate = under(checkouts[i], directory);
-    if (isFile(under(candidate, "package.json"))) return candidate;
+  for (let i = 0; i <= roots.length; i += 1) {
+    const checkout = i < roots.length ? roots[i] && path.resolve(roots[i], repo) : repo === "repo-template" && ownCheckout;
+    if (!checkout) continue;
+    const candidate = path.resolve(checkout, location[1]);
+    if (isFile(path.resolve(candidate, "package.json"))) return candidate;
+    searched += (searched && ", ") + path.dirname(checkout);
   }
   throw notFound(`no sibling checkout of ${repo} for ${name}; searched ${searched}`);
 }
@@ -135,14 +124,14 @@ function resolveFleetSpecifier(specifier, parentURL, conditions) {
   const name = /^(?:@[^/]*\/)?[^/]*/.exec(specifier)[0];
   const location = (Object.hasOwn(PACKAGES, name) ? PACKAGES[name] : undefined) ?? (name.startsWith("@spencer-shadley/") ? [name.slice("@spencer-shadley/".length), ""] : undefined);
   if (!location) return;
-  const directory = selfDirectory(name, parentURL) ?? packageDirectory(name, location);
+  const directory = packageDirectory(name, location, importerDirectory(parentURL));
   const subpath = `.${specifier.slice(name.length)}`;
-  const target = exportTarget(JSON.parse(readFileSync(under(directory, "package.json"), "utf8")), subpath, conditions);
+  const target = exportTarget(JSON.parse(readFileSync(path.resolve(directory, "package.json"), "utf8")), subpath, conditions);
   let file;
   if (typeof target === "string") {
     const options = candidates(target);
     for (let i = 0; i < options.length && file === undefined; i += 1) {
-      const candidate = under(directory, options[i]);
+      const candidate = path.resolve(directory, options[i]);
       if (isFile(candidate)) file = candidate;
     }
   }
